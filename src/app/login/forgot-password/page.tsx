@@ -39,7 +39,7 @@ export default function ForgotPasswordPage() {
       <div>
         <h2 className="font-bold text-lg mb-1">Forgot your password?</h2>
         <p className="mb-4">
-          No worries, we'll send you a reset link.
+          No worries, we&apos;ll send you a reset link.
         </p>
       </div>
       {submitted ? (

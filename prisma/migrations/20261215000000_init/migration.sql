@@ -1,19 +1,43 @@
-/*
-  Warnings:
+-- CreateTable
+CREATE TABLE "User" (
+    "id" TEXT NOT NULL,
+    "name" TEXT,
+    "password" TEXT,
+    "email" TEXT NOT NULL,
+    "emailVerified" TIMESTAMP(3),
+    "image" TEXT,
+    "resetToken" TEXT,
+    "resetTokenExpiry" TIMESTAMP(3),
 
-  - You are about to drop the `VerificationToken` table. If the table is not empty, all the data it contains will be lost.
+    CONSTRAINT "User_pkey" PRIMARY KEY ("id")
+);
 
-*/
--- AlterTable
-ALTER TABLE "Account" ADD COLUMN     "expires_at" INTEGER;
+-- CreateTable
+CREATE TABLE "Account" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "type" TEXT NOT NULL,
+    "provider" TEXT NOT NULL,
+    "providerAccountId" TEXT NOT NULL,
+    "access_token" TEXT,
+    "token_type" TEXT,
+    "expires_at" INTEGER,
+    "scope" TEXT,
+    "id_token" TEXT,
+    "session_state" TEXT,
 
--- AlterTable
-ALTER TABLE "User" ADD COLUMN     "password" TEXT,
-ADD COLUMN     "resetToken" TEXT,
-ADD COLUMN     "resetTokenExpiry" TIMESTAMP(3);
+    CONSTRAINT "Account_pkey" PRIMARY KEY ("id")
+);
 
--- DropTable
-DROP TABLE "VerificationToken";
+-- CreateTable
+CREATE TABLE "Session" (
+    "id" TEXT NOT NULL,
+    "sessionToken" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "expires" TIMESTAMP(3) NOT NULL,
+
+    CONSTRAINT "Session_pkey" PRIMARY KEY ("id")
+);
 
 -- CreateTable
 CREATE TABLE "Asset" (
@@ -51,6 +75,7 @@ CREATE TABLE "AssetType" (
 CREATE TABLE "Currency" (
     "id" SERIAL NOT NULL,
     "code" VARCHAR(3) NOT NULL,
+    "country" VARCHAR(2) NOT NULL,
 
     CONSTRAINT "Currency_pkey" PRIMARY KEY ("id")
 );
@@ -91,13 +116,31 @@ CREATE TABLE "LiabilityHistory" (
 );
 
 -- CreateIndex
+CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Account_provider_providerAccountId_key" ON "Account"("provider", "providerAccountId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Session_sessionToken_key" ON "Session"("sessionToken");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "AssetType_name_key" ON "AssetType"("name");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Currency_code_key" ON "Currency"("code");
 
 -- CreateIndex
+CREATE UNIQUE INDEX "Currency_country_key" ON "Currency"("country");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "LiabilityType_name_key" ON "LiabilityType"("name");
+
+-- AddForeignKey
+ALTER TABLE "Account" ADD CONSTRAINT "Account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "Session" ADD CONSTRAINT "Session_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Asset" ADD CONSTRAINT "Asset_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -122,3 +165,4 @@ ALTER TABLE "Liability" ADD CONSTRAINT "Liability_currencyId_fkey" FOREIGN KEY (
 
 -- AddForeignKey
 ALTER TABLE "LiabilityHistory" ADD CONSTRAINT "LiabilityHistory_liabilityId_fkey" FOREIGN KEY ("liabilityId") REFERENCES "Liability"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+

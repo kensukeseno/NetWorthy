@@ -16,7 +16,7 @@ const SIGNUP_MUTATION = `
 `;
 
 export default function SignupForm() {
-  const [result, signup] = useMutation(SIGNUP_MUTATION);
+  const [, signup] = useMutation(SIGNUP_MUTATION);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const password1Ref = useRef<HTMLInputElement>(null);

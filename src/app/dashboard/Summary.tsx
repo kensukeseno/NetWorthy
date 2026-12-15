@@ -18,22 +18,22 @@ const formatCurrency = (amount: number): string => {
 
 // GraphQL query to get a list of asset values
 const GET_Asset_Values = `
-  query GetAssetValues($email: String!) {
-     user(email: $email){
+  query GetAssetValues {
+    me {
       asset {
         value
-        }
+      }
     }
   }
 `;
 
-// GraphQL query to get a list of asset values
+// GraphQL query to get a list of liability values
 const GET_Liability_Values = `
-  query GetLiabilityValues($email: String!) {
-     user(email: $email){
+  query GetLiabilityValues {
+    me {
       liability {
         value
-        }
+      }
     }
   }
 `;
@@ -45,7 +45,6 @@ export default function Summary() {
   // Execute the query to retreive assets
   const [assetResult] = useQuery({
     query: GET_Asset_Values,
-    variables: { email: session?.user?.email },
     pause: skip, // Ensure the query runs after the session is ready
   });
   const {
@@ -53,7 +52,7 @@ export default function Summary() {
     fetching: assetfetching,
     error: assetError,
   } = assetResult;
-  const totalAssets = assets?.user.asset.reduce(
+  const totalAssets = assets?.me.asset.reduce(
     (acc: number, asset: { value: string }) => acc + Number(asset.value),
     0,
   );
@@ -61,7 +60,6 @@ export default function Summary() {
   // Execute the query to retreive liabilitys
   const [liabilityResult] = useQuery({
     query: GET_Liability_Values,
-    variables: { email: session?.user?.email },
     pause: skip,
   });
   const {
@@ -69,7 +67,7 @@ export default function Summary() {
     fetching: liabilityfetching,
     error: liabilityError,
   } = liabilityResult;
-  const totalLiabilities = liabilities?.user.liability.reduce(
+  const totalLiabilities = liabilities?.me.liability.reduce(
     (acc: number, liability: { value: string }) =>
       acc + Number(liability.value),
     0,

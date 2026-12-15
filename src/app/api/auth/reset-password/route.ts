@@ -1,50 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
-import prisma from '../../../../../lib/prisma';
 import bcrypt from 'bcryptjs';
+import prisma from '../../../../../lib/prisma';
+import { hashResetToken } from '../../../../../lib/resetToken';
 
 export async function POST(req: NextRequest) {
   const { token, password } = await req.json();
-  console.log('Reset password request received for token:', token ? 'present' : 'missing');
-  
-  if (!token || !password) {
-    console.log('Missing token or password');
-    return NextResponse.json({ error: 'Token and password are required' }, { status: 400 });
+
+  if (
+    !token ||
+    !password ||
+    typeof token !== 'string' ||
+    typeof password !== 'string'
+  ) {
+    return NextResponse.json(
+      { error: 'Token and password are required' },
+      { status: 400 },
+    );
   }
 
-  // Find user by reset token
+  // The database stores only the hash of the token
   const user = await prisma.user.findFirst({
     where: {
-      resetToken: token,
+      resetToken: hashResetToken(token),
       resetTokenExpiry: { gte: new Date() },
     },
   });
-  
-  console.log('User found:', user ? 'yes' : 'no');
-  if (user) {
-    console.log('User email:', user.email);
-    console.log('Token expiry:', user.resetTokenExpiry);
-  }
-  
+
   if (!user) {
-    console.log('Invalid or expired token');
-    return NextResponse.json({ error: 'Invalid or expired token' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Invalid or expired token' },
+      { status: 400 },
+    );
   }
 
-  // Hash new password
-  const hashed = await bcrypt.hash(password, 10);
-  console.log('Password hashed successfully');
-
-  // Update user password and clear reset token fields
+  // Set the new password and clear the token, so the link works only once
   await prisma.user.update({
     where: { id: user.id },
     data: {
-      password: hashed,
+      password: await bcrypt.hash(password, 10),
       resetToken: null,
       resetTokenExpiry: null,
     },
   });
-  
-  console.log('User password updated successfully');
 
   return NextResponse.json({ success: true });
-} 
+}

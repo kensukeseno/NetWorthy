@@ -7,7 +7,7 @@ export default function SignUpPage() {
   return (
     <main className="flex flex-row">
       <div className="h-screen w-1/2 flex items-center justify-center">
-        <img
+        <img alt=""
           src="/images/dashboard.png"
           className="h-full w-full object-cover"
         />
