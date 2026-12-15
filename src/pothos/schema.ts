@@ -298,8 +298,11 @@ builder.mutationType({
 });
 
 export const schema = builder.toSchema();
-const schemaAsString = printSchema(lexicographicSortSchema(schema));
 
-// Create a graphql schema as SDL
-mkdirSync('graphql', { recursive: true });
-writeFileSync('graphql/generated-schema.graphql', schemaAsString);
+// In development, write the schema as SDL to graphql/generated-schema.graphql
+// (handy for reading and for editor tooling). Production never writes to disk.
+if (process.env.NODE_ENV === 'development') {
+  const schemaAsString = printSchema(lexicographicSortSchema(schema));
+  mkdirSync('graphql', { recursive: true });
+  writeFileSync('graphql/generated-schema.graphql', schemaAsString);
+}

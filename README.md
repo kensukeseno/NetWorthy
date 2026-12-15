@@ -31,8 +31,8 @@ NetWorthy enables users to: </br>
 ## Get Started
 
 1. Create a .env file in the root of the project</br>
-   – Ask the project owner for the .env template or values</br>
-   – Update the DATABASE_URL and other credentials as needed</br>
+   – Copy .env.example to .env</br>
+   – Fill in DATABASE_URL, NEXTAUTH_SECRET and the Google keys (the file explains each setting)</br>
 2. Install dependencies</br>
    npm install</br>
 3. Create the database tables</br>
