@@ -35,11 +35,11 @@ NetWorthy enables users to: </br>
    – Update the DATABASE_URL and other credentials as needed</br>
 2. Install dependencies</br>
    npm install</br>
-3. Push the Prisma schema to your database</br>
-   This will create the necessary tables based on your schema.</br>
-   npm run push</br>
+3. Create the database tables</br>
+   This applies the migrations in prisma/migrations to an empty database.</br>
+   npx prisma migrate deploy</br>
 4. Seed the database</br>
-   This will a test user with assets and liabitilies.</br>
+   This adds a test user with assets and liabilities.</br>
    npx prisma db seed</br>
 5. Generate Prisma Client</br>
    npx prisma generate</br>
@@ -53,6 +53,16 @@ NetWorthy enables users to: </br>
 - GraphQL Playground</br>
   Open http://localhost:3000/api/graphql</br>
   → This is the GraphQL Yoga playground, a web UI for querying and testing your GraphQL API.</br>
+  → The API requires login. Sign in to the app first in the same browser, and the playground uses your session.</br>
+
+- Changing the database schema</br>
+  Edit prisma/schema.prisma, then run: npx prisma migrate dev --name describe_the_change</br>
+  → This creates a migration file in prisma/migrations. Commit it with the schema change. Do not use `prisma db push`.</br>
+
+- Rebuilding your local database</br>
+  Run: npx prisma migrate reset</br>
+  → This DELETES all data in the database, applies the migrations again, and re-runs the seed.</br>
+  → If you created your database before the migrations were rebuilt (December 2026), you need to do this once.</br>
 
 - Prisma Studio</br>
   Run with: npx prisma studio</br>
