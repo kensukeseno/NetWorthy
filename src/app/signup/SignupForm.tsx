@@ -1,6 +1,6 @@
 'use client';
 
-import TextInput from '../../components/TextInput';
+import InputField from '../../reusable/InputField';
 import { useMutation } from 'urql';
 import { useRef, useState } from 'react';
 import { redirect } from 'next/navigation';
@@ -57,24 +57,24 @@ export default function SignupForm() {
 
   return (
     <form>
-      <TextInput
+      <InputField
         label="Full Name"
         placeholder="Enter your name"
         ref={nameRef}
       />
-      <TextInput
+      <InputField
         label="Email Address"
         type="email"
         placeholder="Enter your email"
         ref={emailRef}
       />
-      <TextInput
+      <InputField
         label="Password"
         type="password"
         placeholder="Enter password"
         ref={password1Ref}
       />
-      <TextInput
+      <InputField
         label="Confirm Password"
         type="password"
         placeholder="Re-enter password"
