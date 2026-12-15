@@ -11,7 +11,9 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { data: session, status } = useSession();
+  const { status } = useSession();
+  // Hooks must run before any early return so their order stays the same on every render
+  const [open, setOpen] = useState(false);
 
   // Every time the status value changes, check if the user is authenticated
   if (status === 'unauthenticated') {
@@ -19,8 +21,6 @@ export default function DashboardLayout({
   }
 
   if (status === 'loading') return <p>Loading...</p>;
-
-  const [open, setOpen] = useState(false);
 
   return (
     <>
