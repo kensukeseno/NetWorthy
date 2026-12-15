@@ -15,8 +15,8 @@ interface SingleHistoryType {
 }
 
 const GET_Current_Asset_Values = `
-  query GetCurrentValues($email: String!) {
-     user(email: $email){
+  query GetCurrentValues {
+     me {
       asset {
         value
         }
@@ -25,8 +25,8 @@ const GET_Current_Asset_Values = `
 `;
 
 const GET_Asset_HISTORY = `
-  query GetHistory($email: String!, $after: DateTime!) {
-    user(email: $email) {
+  query GetHistory($after: DateTime!) {
+    me {
       asset{
         assetHistory(after: $after){
           value
@@ -37,8 +37,8 @@ const GET_Asset_HISTORY = `
 `;
 
 const GET_Current_Liability_Values = `
-  query GetCurrentValues($email: String!) {
-     user(email: $email){
+  query GetCurrentValues {
+     me {
       liability {
         value
         }
@@ -47,8 +47,8 @@ const GET_Current_Liability_Values = `
 `;
 
 const GET_Liability_HISTORY = `
-  query GetHistory($email: String!, $after: DateTime!) {
-    user(email: $email) {
+  query GetHistory($after: DateTime!) {
+    me {
       liability{
         liabilityHistory(after: $after){
           value
@@ -101,9 +101,7 @@ export default function DashBoard() {
     try {
       // Get the current asset values
       const currentAssetValues = await client
-        .query(GET_Current_Asset_Values, {
-          email: email,
-        })
+        .query(GET_Current_Asset_Values, {})
         .toPromise();
 
       if (currentAssetValues.error) {
@@ -112,7 +110,7 @@ export default function DashBoard() {
       }
 
       // Check if user has any assets
-      if (!currentAssetValues.data?.user?.asset || currentAssetValues.data.user.asset.length === 0) {
+      if (!currentAssetValues.data?.me?.asset || currentAssetValues.data.me.asset.length === 0) {
         console.log('Dashboard: No assets found for user:', email);
         // Set empty result for current date
         setResultList([{
@@ -124,7 +122,7 @@ export default function DashBoard() {
         return;
       }
 
-      const currentAssetValue = currentAssetValues.data.user.asset.reduce(
+      const currentAssetValue = currentAssetValues.data.me.asset.reduce(
         (acc: number, account: { value: string }) =>
           acc + Number(account.value),
         0,
@@ -132,9 +130,7 @@ export default function DashBoard() {
 
       // Get the current liability values
       const currentLiabilityValues = await client
-        .query(GET_Current_Liability_Values, {
-          email: email,
-        })
+        .query(GET_Current_Liability_Values, {})
         .toPromise();
 
       if (currentLiabilityValues.error) {
@@ -143,7 +139,7 @@ export default function DashBoard() {
       }
 
       // Check if user has any liabilities
-      if (!currentLiabilityValues.data?.user?.liability || currentLiabilityValues.data.user.liability.length === 0) {
+      if (!currentLiabilityValues.data?.me?.liability || currentLiabilityValues.data.me.liability.length === 0) {
         console.log('Dashboard: No liabilities found for user:', email);
         // Set result with only assets
         setResultList([{
@@ -156,7 +152,7 @@ export default function DashBoard() {
       }
 
       const currentLiabilityValue =
-        currentLiabilityValues.data.user.liability.reduce(
+        currentLiabilityValues.data.me.liability.reduce(
           (acc: number, account: { value: string }) =>
             acc + Number(account.value),
           0,
@@ -201,7 +197,6 @@ export default function DashBoard() {
           // Get asset data
           const assetResult = await client
             .query(GET_Asset_HISTORY, {
-              email: email,
               after: date,
             })
             .toPromise();
@@ -214,7 +209,6 @@ export default function DashBoard() {
           // Get liability data
           const liabilityResult = await client
             .query(GET_Liability_HISTORY, {
-              email: email,
               after: date,
             })
             .toPromise();
@@ -224,8 +218,8 @@ export default function DashBoard() {
             break;
           }
 
-          const assets = assetResult.data?.user?.asset;
-          const liabilities = liabilityResult.data?.user?.liability;
+          const assets = assetResult.data?.me?.asset;
+          const liabilities = liabilityResult.data?.me?.liability;
 
           // Check if we have any data at all
           if (!assets || assets.length === 0) {

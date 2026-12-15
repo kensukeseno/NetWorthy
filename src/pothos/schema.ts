@@ -1,12 +1,12 @@
 import { writeFileSync, mkdirSync } from 'fs';
 import { printSchema, lexicographicSortSchema } from 'graphql';
-import { builder } from './builder';
+import { builder, requireUser } from './builder';
 import prisma from '../../lib/prisma';
 import bcrypt from 'bcryptjs';
 import { GraphQLDecimal } from './decimal';
 import { GraphQLDateTime } from 'graphql-scalars';
 
-// Register custom scalars with the buider
+// Register custom scalars with the builder
 builder.addScalarType('Decimal', GraphQLDecimal, {});
 builder.addScalarType('DateTime', GraphQLDateTime, {});
 
@@ -19,9 +19,10 @@ const UserCreateInput = builder.inputType('UserCreateInput', {
   }),
 });
 
+// The owner of a new asset or liability is always the signed-in user,
+// so the inputs have no userId
 const AssetCreateInput = builder.inputType('AssetCreateInput', {
   fields: (t) => ({
-    userId: t.field({ type: 'String', required: true }),
     name: t.field({ type: 'String', required: true }),
     typeId: t.field({ type: 'Int', required: true }),
     value: t.field({ type: 'Decimal', required: true }),
@@ -31,7 +32,6 @@ const AssetCreateInput = builder.inputType('AssetCreateInput', {
 
 const LiabilityCreateInput = builder.inputType('LiabilityCreateInput', {
   fields: (t) => ({
-    userId: t.field({ type: 'String', required: true }),
     name: t.field({ type: 'String', required: true }),
     typeId: t.field({ type: 'Int', required: true }),
     value: t.field({ type: 'Decimal', required: true }),
@@ -43,12 +43,12 @@ const LiabilityCreateInput = builder.inputType('LiabilityCreateInput', {
 });
 
 // Define Object types
+// User has no password field: the hash must never leave the server
 builder.prismaObject('User', {
   fields: (t) => ({
     id: t.exposeString('id'),
-    name: t.exposeString('name'),
+    name: t.exposeString('name', { nullable: true }),
     email: t.exposeString('email'),
-    password: t.exposeString('password'),
     asset: t.relation('asset'),
     liability: t.relation('liability'),
   }),
@@ -66,18 +66,15 @@ builder.prismaObject('Asset', {
     currency: t.relation('currency'),
     assetHistory: t.prismaField({
       description: 'Get the most recent asset history from a given date',
-      type: ['AssetHistory'], // Return type is a list of AssetHistory
+      type: ['AssetHistory'],
       args: {
-        after: t.arg({ type: 'DateTime' }), // 'after' argument for cursor-based pagination (the ID or timestamp)
+        after: t.arg({ type: 'DateTime' }),
       },
-      resolve: async (query, root, args, _ctx) => {
-        // Define pagination logic using Prisma
-        return prisma.assetHistory.findMany({
+      resolve: async (query, root, args) =>
+        prisma.assetHistory.findMany({
           ...query,
           where: {
-            asset: {
-              id: root.id,
-            },
+            assetId: root.id,
             ...(args.after && {
               timestamp: { lte: args.after },
             }),
@@ -85,9 +82,8 @@ builder.prismaObject('Asset', {
           orderBy: {
             timestamp: 'desc',
           },
-          ...(args.after && { take: 1 }), // Get only one asset  history when there is a "after" is used
-        });
-      },
+          ...(args.after && { take: 1 }), // Only the latest value on or before "after"
+        }),
     }),
   }),
 });
@@ -101,11 +97,11 @@ builder.prismaObject('AssetHistory', {
   }),
 });
 
+// Reference data: no links back to assets, which would expose other users' items
 builder.prismaObject('AssetType', {
   fields: (t) => ({
     id: t.exposeInt('id'),
     name: t.exposeString('name'),
-    asset: t.relation('asset'),
   }),
 });
 
@@ -114,8 +110,6 @@ builder.prismaObject('Currency', {
     id: t.exposeInt('id'),
     code: t.exposeString('code'),
     country: t.exposeString('country'),
-    asset: t.relation('asset'),
-    liability: t.relation('liability'),
   }),
 });
 
@@ -124,9 +118,12 @@ builder.prismaObject('Liability', {
     id: t.exposeString('id'),
     name: t.exposeString('name'),
     value: t.expose('value', { type: 'Decimal' }),
-    referenceUrl: t.exposeString('referenceUrl'),
-    monthlyPayment: t.expose('monthlyPayment', { type: 'Decimal' }),
-    interestRate: t.expose('interestRate', { type: 'Decimal' }),
+    referenceUrl: t.exposeString('referenceUrl', { nullable: true }),
+    monthlyPayment: t.expose('monthlyPayment', {
+      type: 'Decimal',
+      nullable: true,
+    }),
+    interestRate: t.expose('interestRate', { type: 'Decimal', nullable: true }),
     createdAt: t.expose('createdAt', { type: 'DateTime' }),
     updatedAt: t.expose('updatedAt', { type: 'DateTime' }),
     user: t.relation('user'),
@@ -134,18 +131,15 @@ builder.prismaObject('Liability', {
     currency: t.relation('currency'),
     liabilityHistory: t.prismaField({
       description: 'Get the most recent liability history from a given date',
-      type: ['LiabilityHistory'], // Return type is a list of LiabilityHistory
+      type: ['LiabilityHistory'],
       args: {
-        after: t.arg({ type: 'DateTime' }), // 'after' argument for cursor-based pagination (the ID or timestamp)
+        after: t.arg({ type: 'DateTime' }),
       },
-      resolve: async (query, root, args, _ctx) => {
-        // Define pagination logic using Prisma
-        return prisma.liabilityHistory.findMany({
+      resolve: async (query, root, args) =>
+        prisma.liabilityHistory.findMany({
           ...query,
           where: {
-            liability: {
-              id: root.id,
-            },
+            liabilityId: root.id,
             ...(args.after && {
               timestamp: { lte: args.after },
             }),
@@ -153,9 +147,8 @@ builder.prismaObject('Liability', {
           orderBy: {
             timestamp: 'desc',
           },
-          ...(args.after && { take: 1 }), // Get only one liability  history when there is a "after" is used
-        });
-      },
+          ...(args.after && { take: 1 }), // Only the latest value on or before "after"
+        }),
     }),
   }),
 });
@@ -164,7 +157,6 @@ builder.prismaObject('LiabilityType', {
   fields: (t) => ({
     id: t.exposeInt('id'),
     name: t.exposeString('name'),
-    liability: t.relation('liability'),
   }),
 });
 
@@ -177,89 +169,59 @@ builder.prismaObject('LiabilityHistory', {
   }),
 });
 
-// Define Query types
+// Define Query types. Every query requires a signed-in user.
 builder.queryType({
   fields: (t) => ({
-    users: t.prismaField({
-      description: 'get a list of all users',
-      type: ['User'],
-      resolve: (query, _parent, _args, _ctx) =>
-        prisma.user.findMany({
+    me: t.prismaField({
+      description: 'The signed-in user',
+      type: 'User',
+      resolve: (query, _root, _args, ctx) =>
+        prisma.user.findUniqueOrThrow({
           ...query,
+          where: { id: requireUser(ctx) },
         }),
     }),
-  }),
-});
-
-builder.queryType({
-  fields: (t) => ({
-    user: t.prismaField({
-      description: 'Get a user by credentials',
-      type: 'User',
-      args: {
-        email: t.arg.string({ required: true }),
-      },
-      resolve: async (query, _root, args, _ctx, _info) => {
-        return prisma.user.findUnique({
-          ...query,
-          where: { email: args.email },
-        });
-      },
-    }),
-  }),
-});
-
-builder.queryType({
-  fields: (t) => ({
     assets: t.prismaField({
-      description: 'Get a list of assets',
+      description: "The signed-in user's assets",
       type: ['Asset'],
-      resolve: (query, _parent, _args, _ctx) =>
-        prisma.asset.findMany({ ...query }),
+      resolve: (query, _root, _args, ctx) =>
+        prisma.asset.findMany({
+          ...query,
+          where: { userId: requireUser(ctx) },
+        }),
     }),
-  }),
-});
-
-builder.queryType({
-  fields: (t) => ({
     liabilities: t.prismaField({
-      description: 'Get a list of liabilities',
+      description: "The signed-in user's liabilities",
       type: ['Liability'],
-      resolve: (query, _parent, _args, _ctx) =>
-        prisma.liability.findMany({ ...query }),
+      resolve: (query, _root, _args, ctx) =>
+        prisma.liability.findMany({
+          ...query,
+          where: { userId: requireUser(ctx) },
+        }),
     }),
-  }),
-});
-
-builder.queryType({
-  fields: (t) => ({
     assetTypes: t.prismaField({
       description: 'Get a list of asset types',
       type: ['AssetType'],
-      resolve: (query, _parent, _args, _ctx) =>
-        prisma.assetType.findMany({ ...query }),
+      resolve: (query, _root, _args, ctx) => {
+        requireUser(ctx);
+        return prisma.assetType.findMany({ ...query });
+      },
     }),
-  }),
-});
-
-builder.queryType({
-  fields: (t) => ({
     liabilityTypes: t.prismaField({
       description: 'Get a list of liability types',
       type: ['LiabilityType'],
-      resolve: (query, _parent, _args, _ctx) =>
-        prisma.liabilityType.findMany({ ...query }),
+      resolve: (query, _root, _args, ctx) => {
+        requireUser(ctx);
+        return prisma.liabilityType.findMany({ ...query });
+      },
     }),
-  }),
-});
-
-builder.queryType({
-  fields: (t) => ({
     currencies: t.prismaField({
       description: 'Get a list of currencies',
       type: ['Currency'],
-      resolve: (query, _parent, _args, _ctx) =>
-        prisma.currency.findMany({ ...query }),
+      resolve: (query, _root, _args, ctx) => {
+        requireUser(ctx);
+        return prisma.currency.findMany({ ...query });
+      },
     }),
   }),
 });
@@ -267,6 +229,7 @@ builder.queryType({
 // Define Mutation types
 builder.mutationType({
   fields: (t) => ({
+    // The only operation allowed without signing in
     signup: t.prismaField({
       description: 'sign up a new user',
       type: 'User',
@@ -276,24 +239,18 @@ builder.mutationType({
           required: true,
         }),
       },
-      resolve: async (_query, _parent, args, _ctx, _info) => {
-        return prisma.user.create({
+      resolve: async (query, _root, args) =>
+        prisma.user.create({
+          ...query,
           data: {
             name: args.data.name,
             email: args.data.email,
-            // Hash a password
             password: await bcrypt.hash(args.data.password, 10),
           },
-        });
-      },
+        }),
     }),
-  }),
-});
-
-builder.mutationType({
-  fields: (t) => ({
     addAsset: t.prismaField({
-      description: 'create a new asset for a user',
+      description: 'create a new asset for the signed-in user',
       type: 'Asset',
       args: {
         data: t.arg({
@@ -301,25 +258,20 @@ builder.mutationType({
           required: true,
         }),
       },
-      resolve: async (_query, _parent, args, _ctx, _info) => {
-        return prisma.asset.create({
+      resolve: async (query, _root, args, ctx) =>
+        prisma.asset.create({
+          ...query,
           data: {
-            userId: args.data.userId,
+            userId: requireUser(ctx),
             name: args.data.name,
             typeId: args.data.typeId,
             value: args.data.value,
             currencyId: args.data.currencyId,
           },
-        });
-      },
+        }),
     }),
-  }),
-});
-
-builder.mutationType({
-  fields: (t) => ({
     addLiability: t.prismaField({
-      description: 'create a new liability for a user',
+      description: 'create a new liability for the signed-in user',
       type: 'Liability',
       args: {
         data: t.arg({
@@ -327,20 +279,20 @@ builder.mutationType({
           required: true,
         }),
       },
-      resolve: async (_query, _parent, args, _ctx, _info) => {
-        return prisma.liability.create({
+      resolve: async (query, _root, args, ctx) =>
+        prisma.liability.create({
+          ...query,
           data: {
-            userId: args.data.userId,
+            userId: requireUser(ctx),
             name: args.data.name,
             typeId: args.data.typeId,
             value: args.data.value,
             currencyId: args.data.currencyId,
-            referenceUrl: args.data.referenceUrl!,
-            monthlyPayment: args.data.monthlyPayment!,
-            interestRate: args.data.interestRate!,
+            referenceUrl: args.data.referenceUrl ?? null,
+            monthlyPayment: args.data.monthlyPayment ?? null,
+            interestRate: args.data.interestRate ?? null,
           },
-        });
-      },
+        }),
     }),
   }),
 });
