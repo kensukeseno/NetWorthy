@@ -31,11 +31,7 @@ export default function DashboardLayout({
         <Header onClick={() => setOpen(true)} />
         {children}
       </div>
-      <AddItemModal
-        isOpen={open}
-        onClose={() => setOpen(false)}
-        title="Slide-In Panel"
-      />
+      <AddItemModal isOpen={open} onClose={() => setOpen(false)} />
     </>
   );
 }

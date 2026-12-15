@@ -1,6 +1,6 @@
 'use client';
 
-import TextInput from '../../components/TextInput';
+import InputField from '@/reusable/InputField';
 import { useRef, useState } from 'react';
 import { redirect } from 'next/navigation';
 import { signIn } from 'next-auth/react';
@@ -37,13 +37,13 @@ export default function LoginForm() {
 
   return (
     <form>
-      <TextInput
+      <InputField
         label="Email Address"
         type="email"
         placeholder="Enter Email"
         ref={emailRef}
       />
-      <TextInput
+      <InputField
         label="Password"
         type="Password"
         placeholder="Enter Password"

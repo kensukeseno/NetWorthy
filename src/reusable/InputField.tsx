@@ -1,17 +1,19 @@
 import React from 'react';
 
-type TextInputProps = React.InputHTMLAttributes<HTMLInputElement> &
+type InputFieldProps = React.InputHTMLAttributes<HTMLInputElement> &
   React.RefAttributes<HTMLInputElement> & {
     label?: string;
+    required?: boolean;
   };
 
-const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>(
-  ({ label, ...inputProps }, ref) => {
+const InputField = React.forwardRef<HTMLInputElement, InputFieldProps>(
+  ({ label, required = false, ...inputProps }, ref) => {
     return (
       <div className="mb-2">
         {label && (
           <label className="block mb-1 font-semibold text-gray-700">
             {label}
+            {required && <span className="text-red-500">*</span>}
           </label>
         )}
         <input
@@ -25,4 +27,4 @@ const TextInput = React.forwardRef<HTMLInputElement, TextInputProps>(
   },
 );
 
-export default TextInput;
+export default InputField;
