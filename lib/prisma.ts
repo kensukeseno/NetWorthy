@@ -3,6 +3,8 @@ import { PrismaClient } from '@prisma/client';
 let prisma: PrismaClient;
 
 declare global {
+  // `var` is required here: it is how a global is declared in TypeScript
+  // eslint-disable-next-line no-var
   var prisma: PrismaClient;
 }
 

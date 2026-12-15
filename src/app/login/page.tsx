@@ -2,6 +2,7 @@
 import LoginForm from './loginForm';
 import GoogleSignIn from './google';
 import { redirect } from 'next/navigation';
+import { Suspense } from 'react';
 
 export default function LogInPage() {
   return (
@@ -25,7 +26,10 @@ export default function LogInPage() {
           <span>Or continue with</span>
           <div className="flex-1 border-t border-gray-300"></div>
         </div>
-        <GoogleSignIn />
+        {/* GoogleSignIn reads the URL, which requires a Suspense boundary for the build */}
+        <Suspense fallback={null}>
+          <GoogleSignIn />
+        </Suspense>
       </div>
     </div>
   );

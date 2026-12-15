@@ -2,7 +2,7 @@
 import Summary from '@/app/dashboard/Summary';
 import Graph from '@/app/dashboard/Graph';
 import CurrencyButton from '@/app/dashboard/CurrencyButton';
-import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { DatePick } from './DatePicker';
 import { useSession } from 'next-auth/react';
 import { useClient } from 'urql';
@@ -232,7 +232,7 @@ export default function DashBoard() {
           let assetIsFinished = false;
           let hasAssetData = false;
           
-          for (let asset of assets) {
+          for (const asset of assets) {
             if (asset.assetHistory && asset.assetHistory.length > 0 && asset.assetHistory[0]) {
               assetTotal += Number(asset.assetHistory[0].value);
               assetIsFinished = false;
@@ -247,7 +247,7 @@ export default function DashBoard() {
           let liabilityIsFinished = false;
           let hasLiabilityData = false;
           
-          for (let liability of liabilities) {
+          for (const liability of liabilities) {
             if (liability.liabilityHistory && liability.liabilityHistory.length > 0 && liability.liabilityHistory[0]) {
               liabilityTotal += Number(liability.liabilityHistory[0].value);
               liabilityIsFinished = false;

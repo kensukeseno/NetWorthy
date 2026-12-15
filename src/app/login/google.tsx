@@ -1,7 +1,7 @@
 'use client';
 import { FcGoogle } from 'react-icons/fc';
 import { signIn } from 'next-auth/react';
-import { redirect, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 
 export default function GoogleSignIn() {
