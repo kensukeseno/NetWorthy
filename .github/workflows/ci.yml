@@ -14,8 +14,24 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # A throwaway database for the tests
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: networthy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
-      DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/networthy
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/networthy_test
       NEXTAUTH_URL: http://localhost:3000
       NEXTAUTH_SECRET: placeholder-secret-for-ci-only
       GOOGLE_CLIENT_ID: placeholder
@@ -39,6 +55,9 @@ jobs:
 
       - name: Type-check
         run: npx tsc --noEmit
+
+      - name: Test
+        run: npm test
 
       - name: Build
         run: npm run build
