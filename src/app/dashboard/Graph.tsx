@@ -15,9 +15,10 @@ interface GraphProps {
   xMin: Date;
   dataset: string;
   historyData: {
-    date: Date;
+    date: number;
     asset: number;
     liability: number;
+    networth: number;
   }[];
 }
 

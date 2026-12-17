@@ -64,6 +64,11 @@ NetWorthy enables users to: </br>
   → This DELETES all data in the database, applies the migrations again, and re-runs the seed.</br>
   → If you created your database before the migrations were rebuilt (December 2026), you need to do this once.</br>
 
+- Running the tests</br>
+  Run: npm test</br>
+  → Tests run against a separate database named after yours with `_test` added (for example `networthy_test`). It is created and migrated automatically, so your own data is never touched. Your database user needs permission to create databases.</br>
+  → To use a different database, set TEST_DATABASE_URL. Its name must end in `_test`.</br>
+
 - Prisma Studio</br>
   Run with: npx prisma studio</br>
   → This opens http://localhost:5555 and provides a visual interface to explore and edit your PostgreSQL database via Prisma.</br>

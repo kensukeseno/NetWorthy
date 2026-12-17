@@ -2,6 +2,7 @@ import { PrismaClient, Prisma } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
+// Test account: test@test.com, password "test"
 const userData: Prisma.UserCreateInput = {
   id: 'test',
   name: 'test',
@@ -16,242 +17,10 @@ const assetTypeData: Prisma.AssetTypeCreateInput[] = [
   { name: 'real_estate' },
 ];
 
-const assetData: Prisma.AssetCreateInput[] = [
-  {
-    id: '1',
-    user: { connect: { id: 'test' } },
-    name: 'TD chequing',
-    assetType: { connect: { id: 2 } },
-    value: '5000',
-    currency: { connect: { id: 1 } },
-    createdAt: new Date('2024-03-23'),
-    updatedAt: new Date('2025-06-23'),
-  },
-  {
-    id: '2',
-    user: { connect: { id: 'test' } },
-    name: 'S&P500',
-    assetType: { connect: { id: 3 } },
-    value: '4000',
-    currency: { connect: { id: 1 } },
-    createdAt: new Date('2024-04-23'),
-    updatedAt: new Date('2025-04-23'),
-  },
-  {
-    id: '3',
-    user: { connect: { id: 'test' } },
-    name: 'Cash',
-    assetType: { connect: { id: 1 } },
-    value: '500',
-    currency: { connect: { id: 1 } },
-    createdAt: new Date('2024-12-23'),
-    updatedAt: new Date('2025-05-23'),
-  },
-];
-
-const assetHistoryData: Prisma.AssetHistoryCreateInput[] = [
-  // TD Chequing (Asset ID: '1')
-  {
-    asset: { connect: { id: '1' } },
-    value: '4500',
-    timestamp: new Date('2022-03-01'),
-  },
-  {
-    asset: { connect: { id: '1' } },
-    value: '4600',
-    timestamp: new Date('2022-09-01'),
-  },
-  {
-    asset: { connect: { id: '1' } },
-    value: '4700',
-    timestamp: new Date('2023-03-01'),
-  },
-  {
-    asset: { connect: { id: '1' } },
-    value: '4900',
-    timestamp: new Date('2023-09-01'),
-  },
-  {
-    asset: { connect: { id: '1' } },
-    value: '5000',
-    timestamp: new Date('2024-03-01'),
-  },
-
-  // S&P500 (Asset ID: '2')
-  {
-    asset: { connect: { id: '2' } },
-    value: '3500',
-    timestamp: new Date('2022-03-01'),
-  },
-  {
-    asset: { connect: { id: '2' } },
-    value: '3700',
-    timestamp: new Date('2022-09-01'),
-  },
-  {
-    asset: { connect: { id: '2' } },
-    value: '3900',
-    timestamp: new Date('2023-03-01'),
-  },
-  {
-    asset: { connect: { id: '2' } },
-    value: '4100',
-    timestamp: new Date('2023-09-01'),
-  },
-  {
-    asset: { connect: { id: '2' } },
-    value: '4400',
-    timestamp: new Date('2024-03-01'),
-  },
-
-  // Cash (Asset ID: '3')
-  {
-    asset: { connect: { id: '3' } },
-    value: '300',
-    timestamp: new Date('2022-03-01'),
-  },
-  {
-    asset: { connect: { id: '3' } },
-    value: '400',
-    timestamp: new Date('2022-09-01'),
-  },
-  {
-    asset: { connect: { id: '3' } },
-    value: '450',
-    timestamp: new Date('2023-03-01'),
-  },
-  {
-    asset: { connect: { id: '3' } },
-    value: '480',
-    timestamp: new Date('2023-09-01'),
-  },
-  {
-    asset: { connect: { id: '3' } },
-    value: '500',
-    timestamp: new Date('2024-03-01'),
-  },
-];
-
 const liabilityTypeData: Prisma.LiabilityTypeCreateInput[] = [
   { name: 'student_loan' },
   { name: 'mortgage' },
   { name: 'auto_loan' },
-];
-
-const liabilityData: Prisma.LiabilityCreateInput[] = [
-  {
-    id: '1',
-    user: { connect: { id: 'test' } },
-    name: 'Alberta Student Aid',
-    liabilityType: { connect: { id: 1 } },
-    value: 20000,
-    currency: { connect: { id: 1 } },
-    createdAt: new Date('2024-07-20'),
-    updatedAt: new Date('2025-04-02'),
-  },
-  {
-    id: '2',
-    user: { connect: { id: 'test' } },
-    name: 'House in Calgary',
-    liabilityType: { connect: { id: 2 } },
-    value: 900000,
-    currency: { connect: { id: 1 } },
-    createdAt: new Date('2023-04-23'),
-    updatedAt: new Date('2025-04-23'),
-  },
-  {
-    id: '3',
-    user: { connect: { id: 'test' } },
-    name: 'Tesla',
-    liabilityType: { connect: { id: 3 } },
-    value: 80000,
-    currency: { connect: { id: 1 } },
-    createdAt: new Date('2025-01-01'),
-    updatedAt: new Date('2025-05-02'),
-  },
-];
-
-const liabilityHistoryData: Prisma.LiabilityHistoryCreateInput[] = [
-  // Alberta Student Aid (Liability ID: '1')
-  {
-    liability: { connect: { id: '1' } },
-    value: 20000,
-    timestamp: new Date('2022-03-01'),
-  },
-  {
-    liability: { connect: { id: '1' } },
-    value: 19500,
-    timestamp: new Date('2022-09-01'),
-  },
-  {
-    liability: { connect: { id: '1' } },
-    value: 18000,
-    timestamp: new Date('2023-03-01'),
-  },
-  {
-    liability: { connect: { id: '1' } },
-    value: 16000,
-    timestamp: new Date('2023-09-01'),
-  },
-  {
-    liability: { connect: { id: '1' } },
-    value: 14000,
-    timestamp: new Date('2024-03-01'),
-  },
-
-  // House in Calgary (Liability ID: '2')
-  {
-    liability: { connect: { id: '2' } },
-    value: 900000,
-    timestamp: new Date('2022-03-01'),
-  },
-  {
-    liability: { connect: { id: '2' } },
-    value: 890000,
-    timestamp: new Date('2022-09-01'),
-  },
-  {
-    liability: { connect: { id: '2' } },
-    value: 875000,
-    timestamp: new Date('2023-03-01'),
-  },
-  {
-    liability: { connect: { id: '2' } },
-    value: 860000,
-    timestamp: new Date('2023-09-01'),
-  },
-  {
-    liability: { connect: { id: '2' } },
-    value: 850000,
-    timestamp: new Date('2024-03-01'),
-  },
-
-  // Tesla (Liability ID: '3')
-  {
-    liability: { connect: { id: '3' } },
-    value: 80000,
-    timestamp: new Date('2022-03-01'),
-  },
-  {
-    liability: { connect: { id: '3' } },
-    value: 78000,
-    timestamp: new Date('2022-09-01'),
-  },
-  {
-    liability: { connect: { id: '3' } },
-    value: 75000,
-    timestamp: new Date('2023-03-01'),
-  },
-  {
-    liability: { connect: { id: '3' } },
-    value: 72000,
-    timestamp: new Date('2023-09-01'),
-  },
-  {
-    liability: { connect: { id: '3' } },
-    value: 70000,
-    timestamp: new Date('2024-03-01'),
-  },
 ];
 
 const currencyData: Prisma.CurrencyCreateInput[] = [
@@ -277,6 +46,46 @@ const currencyData: Prisma.CurrencyCreateInput[] = [
   { code: 'TRY', country: 'tr' },
 ];
 
+// Demo items. Each one has a balance on the 1st of every month for the last
+// three years, moving in a straight line from `start` to `current`.
+// The last balance is the item's current value, and the first one is its date acquired.
+const MONTHS_OF_HISTORY = 36;
+
+interface DemoItem {
+  id: string;
+  name: string;
+  typeId: number;
+  start: number;
+  current: number;
+}
+
+const demoAssets: DemoItem[] = [
+  { id: '1', name: 'TD chequing', typeId: 2, start: 4500, current: 5000 },
+  { id: '2', name: 'S&P500', typeId: 3, start: 3500, current: 4400 },
+  { id: '3', name: 'Cash', typeId: 1, start: 300, current: 500 },
+];
+
+const demoLiabilities: DemoItem[] = [
+  { id: '1', name: 'Alberta Student Aid', typeId: 1, start: 20000, current: 14000 },
+  { id: '2', name: 'House in Calgary', typeId: 2, start: 900000, current: 850000 },
+  { id: '3', name: 'Tesla', typeId: 3, start: 80000, current: 70000 },
+];
+
+// The first day of the month, `monthsBack` months ago, as midnight UTC
+function firstOfMonth(monthsBack: number): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsBack, 1));
+}
+
+function historyOf(item: DemoItem) {
+  return Array.from({ length: MONTHS_OF_HISTORY + 1 }, (_, k) => ({
+    timestamp: firstOfMonth(MONTHS_OF_HISTORY - k),
+    value: Math.round(
+      item.start + ((item.current - item.start) * k) / MONTHS_OF_HISTORY,
+    ),
+  }));
+}
+
 export async function main() {
   for (const c of currencyData) {
     await prisma.currency.create({ data: c });
@@ -288,18 +97,42 @@ export async function main() {
   for (const l of liabilityTypeData) {
     await prisma.liabilityType.create({ data: l });
   }
-  for (const a of assetData) {
-    await prisma.asset.create({ data: a });
+
+  for (const item of demoAssets) {
+    const history = historyOf(item);
+    await prisma.asset.create({
+      data: {
+        id: item.id,
+        user: { connect: { id: 'test' } },
+        name: item.name,
+        assetType: { connect: { id: item.typeId } },
+        value: item.current,
+        currency: { connect: { id: 1 } }, // USD
+        acquiredAt: history[0].timestamp,
+        createdAt: history[0].timestamp,
+        updatedAt: history[history.length - 1].timestamp,
+        assetHistory: { create: history },
+      },
+    });
   }
-  for (const l of liabilityData) {
-    await prisma.liability.create({ data: l });
-  }
-  for (const a of assetHistoryData) {
-    await prisma.assetHistory.create({ data: a });
-  }
-  for (const l of liabilityHistoryData) {
-    await prisma.liabilityHistory.create({ data: l });
+
+  for (const item of demoLiabilities) {
+    const history = historyOf(item);
+    await prisma.liability.create({
+      data: {
+        id: item.id,
+        user: { connect: { id: 'test' } },
+        name: item.name,
+        liabilityType: { connect: { id: item.typeId } },
+        value: item.current,
+        currency: { connect: { id: 1 } }, // USD
+        acquiredAt: history[0].timestamp,
+        createdAt: history[0].timestamp,
+        updatedAt: history[history.length - 1].timestamp,
+        liabilityHistory: { create: history },
+      },
+    });
   }
 }
 
-main();
+main().finally(() => prisma.$disconnect());
