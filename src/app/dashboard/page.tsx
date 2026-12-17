@@ -2,401 +2,187 @@
 import Summary from '@/app/dashboard/Summary';
 import Graph from '@/app/dashboard/Graph';
 import CurrencyButton from '@/app/dashboard/CurrencyButton';
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useQuery } from 'urql';
 import { DatePick } from './DatePicker';
-import { useSession } from 'next-auth/react';
-import { useClient } from 'urql';
+import ItemsTable, { Row } from '@/components/items/ItemsTable';
+import { useItemActions } from '@/components/items/ItemsContext';
+import { ITEM_FIELDS, Item, errorMessage } from '@/components/items/shared';
 
-interface SingleHistoryType {
-  date: Date;
-  networth: number;
-  asset: number;
-  liability: number;
-}
+type Period = 'year' | 'month' | 'day';
+type Filter = 'all' | 'asset' | 'liability';
 
-const GET_Current_Asset_Values = `
-  query GetCurrentValues {
-     me {
-      asset {
-        value
-        }
-    }
+const DAY = 1000 * 60 * 60 * 24;
+
+const HISTORY_QUERY = `
+  query History($scale: HistoryScale!, $from: DateTime!, $to: DateTime!) {
+    history(scale: $scale, from: $from, to: $to) { date asset liability networth }
   }
 `;
 
-const GET_Asset_HISTORY = `
-  query GetHistory($after: DateTime!) {
-    me {
-      asset{
-        assetHistory(after: $after){
-          value
-        }
-      }
-    }
+const ITEMS_QUERY = `
+  query DashboardItems {
+    assets { ${ITEM_FIELDS('asset')} }
+    liabilities { ${ITEM_FIELDS('liability')} }
   }
 `;
 
-const GET_Current_Liability_Values = `
-  query GetCurrentValues {
-     me {
-      liability {
-        value
-        }
-    }
-  }
-`;
-
-const GET_Liability_HISTORY = `
-  query GetHistory($after: DateTime!) {
-    me {
-      liability{
-        liabilityHistory(after: $after){
-          value
-        }
-      }
-    }
-  }
-`;
+// The API works in whole days (midnight UTC), so send the picked calendar day
+const toUtcDay = (d: Date) =>
+  new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString();
 
 export default function DashBoard() {
-  const { data: session } = useSession();
-  const client = useClient();
+  const { openAdd } = useItemActions();
 
-  // Use a ref to store the current time to ensure it never changes
+  // Use a ref so the current time never changes between renders
   const nowRef = useRef(new Date());
   const now = nowRef.current;
 
-  const [resultList, setResultList] = useState<SingleHistoryType[]>([]);
-
   const [xMax, setXMax] = useState<Date>(now);
-  const [xMin, setXMin] = useState<Date>(
-    new Date(now.getTime() - 1000 * 60 * 60 * 24 * 365), // By default, the graph shows one year of data
-  );
-  const [dataset, setDataset] = useState<
-    'all' | 'networth' | 'asset' | 'liability'
-  >('all'); // By default, the graph shows all dataset
+  const [xMin, setXMin] = useState<Date>(new Date(now.getTime() - DAY * 365)); // one year by default
+  const [dataset, setDataset] = useState<'all' | 'networth' | 'asset' | 'liability'>('all');
+  const [period, setPeriod] = useState<Period>('month');
+  const [filter, setFilter] = useState<Filter>('all');
 
-  const [timeScale, setTimeScale] = useState<'year' | 'month' | 'day'>('month'); // By default, data is retreived monthly
-
-  // Track fetch state
-  const fetchStateRef = useRef({
-    hasFetched: {
-      year: false,
-      month: false,
-      day: false,
+  // One request returns the whole graph. Adding, changing or deleting an item
+  // refreshes it, because those operations return Assets and Liabilities.
+  const [history] = useQuery({
+    query: HISTORY_QUERY,
+    variables: {
+      scale: period.toUpperCase(),
+      from: toUtcDay(xMin),
+      to: toUtcDay(xMax),
     },
-    lastEmail: null as string | null,
-    isFetching: false,
+    context: useMemo(() => ({ additionalTypenames: ['Asset', 'Liability'] }), []),
   });
+  const [items] = useQuery({ query: ITEMS_QUERY });
 
-  const fetchData = useCallback(async (email: string) => {
-    if (fetchStateRef.current.isFetching) {
-      console.log('Dashboard: Already fetching, skipping');
-      return;
-    }
+  const graphData = useMemo(
+    () =>
+      (history.data?.history ?? []).map(
+        (p: { date: string; asset: string; liability: string; networth: string }) => ({
+          date: new Date(p.date).getTime(),
+          asset: Number(p.asset),
+          liability: Number(p.liability),
+          networth: Number(p.networth),
+        }),
+      ),
+    [history.data],
+  );
 
-    console.log('Dashboard: Starting fetch for email:', email, 'timeScale:', timeScale);
-    fetchStateRef.current.isFetching = true;
+  const assets: Item[] = items.data?.assets ?? [];
+  const liabilities: Item[] = items.data?.liabilities ?? [];
+  const hasItems = assets.length + liabilities.length > 0;
 
-    try {
-      // Get the current asset values
-      const currentAssetValues = await client
-        .query(GET_Current_Asset_Values, {})
-        .toPromise();
+  // The newest balance changes first
+  const rows: Row[] = useMemo(() => {
+    const all: Row[] = [
+      ...assets.map((item) => ({ kind: 'asset' as const, item })),
+      ...liabilities.map((item) => ({ kind: 'liability' as const, item })),
+    ];
+    return all
+      .filter((r) => filter === 'all' || r.kind === filter)
+      .sort((a, b) => b.item.balanceDate.localeCompare(a.item.balanceDate))
+      .slice(0, 10);
+  }, [assets, liabilities, filter]);
 
-      if (currentAssetValues.error) {
-        console.error('Error fetching asset data:', currentAssetValues.error);
-        return;
-      }
+  const currencies = new Set([...assets, ...liabilities].map((i) => i.currency.code));
 
-      // Check if user has any assets
-      if (!currentAssetValues.data?.me?.asset || currentAssetValues.data.me.asset.length === 0) {
-        console.log('Dashboard: No assets found for user:', email);
-        // Set empty result for current date
-        setResultList([{
-          date: now,
-          networth: 0,
-          asset: 0,
-          liability: 0,
-        }]);
-        return;
-      }
-
-      const currentAssetValue = currentAssetValues.data.me.asset.reduce(
-        (acc: number, account: { value: string }) =>
-          acc + Number(account.value),
-        0,
-      );
-
-      // Get the current liability values
-      const currentLiabilityValues = await client
-        .query(GET_Current_Liability_Values, {})
-        .toPromise();
-
-      if (currentLiabilityValues.error) {
-        console.error('Error fetching liability data:', currentLiabilityValues.error);
-        return;
-      }
-
-      // Check if user has any liabilities
-      if (!currentLiabilityValues.data?.me?.liability || currentLiabilityValues.data.me.liability.length === 0) {
-        console.log('Dashboard: No liabilities found for user:', email);
-        // Set result with only assets
-        setResultList([{
-          date: now,
-          networth: currentAssetValue,
-          asset: currentAssetValue,
-          liability: 0,
-        }]);
-        return;
-      }
-
-      const currentLiabilityValue =
-        currentLiabilityValues.data.me.liability.reduce(
-          (acc: number, account: { value: string }) =>
-            acc + Number(account.value),
-          0,
-        );
-
-      // Update result list with the current values of assets and liabilities
-      setResultList((prev) => [
-        ...prev,
-        {
-          date: now,
-          networth: currentAssetValue - currentLiabilityValue,
-          asset: currentAssetValue,
-          liability: currentLiabilityValue,
-        },
-      ]);
-
-      // Get past values of assets and liabilities
-      const startDate = new Date(now);
-      if (timeScale === 'year') {
-        startDate.setDate(1);
-        startDate.setMonth(1);
-      } else if (timeScale === 'month') {
-        startDate.setDate(1);
-      } else {
-        startDate.setDate(startDate.getDate() - 1);
-      }
-
-      let timeScaleOffset = 0;
-      let hasHistoricalData = false;
-      
-      while (true) {
-        const date = new Date(startDate);
-        if (timeScale === 'year') {
-          date.setFullYear(date.getFullYear() - timeScaleOffset);
-        } else if (timeScale === 'month') {
-          date.setMonth(date.getMonth() - timeScaleOffset);
-        } else {
-          date.setDate(date.getDate() - timeScaleOffset);
-        }
-
-        try {
-          // Get asset data
-          const assetResult = await client
-            .query(GET_Asset_HISTORY, {
-              after: date,
-            })
-            .toPromise();
-
-          if (assetResult.error) {
-            console.error('Error fetching asset history:', assetResult.error);
-            break;
-          }
-
-          // Get liability data
-          const liabilityResult = await client
-            .query(GET_Liability_HISTORY, {
-              after: date,
-            })
-            .toPromise();
-
-          if (liabilityResult.error) {
-            console.error('Error fetching liability history:', liabilityResult.error);
-            break;
-          }
-
-          const assets = assetResult.data?.me?.asset;
-          const liabilities = liabilityResult.data?.me?.liability;
-
-          // Check if we have any data at all
-          if (!assets || assets.length === 0) {
-            console.log('Dashboard: No asset history found for date:', date);
-            break;
-          }
-
-          // Aggregate all asset values
-          let assetTotal = 0;
-          let assetIsFinished = false;
-          let hasAssetData = false;
-          
-          for (const asset of assets) {
-            if (asset.assetHistory && asset.assetHistory.length > 0 && asset.assetHistory[0]) {
-              assetTotal += Number(asset.assetHistory[0].value);
-              assetIsFinished = false;
-              hasAssetData = true;
-            } else {
-              assetIsFinished = true;
-            }
-          }
-
-          // Aggregate all liability values
-          let liabilityTotal = 0;
-          let liabilityIsFinished = false;
-          let hasLiabilityData = false;
-          
-          for (const liability of liabilities) {
-            if (liability.liabilityHistory && liability.liabilityHistory.length > 0 && liability.liabilityHistory[0]) {
-              liabilityTotal += Number(liability.liabilityHistory[0].value);
-              liabilityIsFinished = false;
-              hasLiabilityData = true;
-            } else {
-              liabilityIsFinished = true;
-            }
-          }
-
-          // If we have any data for this date, add it
-          if (hasAssetData || hasLiabilityData) {
-            hasHistoricalData = true;
-            const data = {
-              date: date,
-              networth: assetTotal - liabilityTotal,
-              asset: assetTotal,
-              liability: liabilityTotal,
-            };
-
-            // Update state with new data
-            setResultList((prev) => [...prev, data]);
-          }
-
-          // When all the data of assets and liabilities are retrieved, exit the loop
-          if (assetIsFinished && liabilityIsFinished) break;
-
-          timeScaleOffset += 1;
-        } catch (err) {
-          console.error('Fetch error:', err);
-          break;
-        }
-      }
-      
-      // If no historical data was found, we still have the current data
-      if (!hasHistoricalData) {
-        console.log('Dashboard: No historical data found for user:', email);
-      }
-      
-      console.log('Dashboard: Fetch completed for email:', email, 'timeScale:', timeScale);
-    } catch (error) {
-      console.error('Dashboard: Unexpected error during fetch:', error);
-    } finally {
-      fetchStateRef.current.isFetching = false;
-    }
-  }, [now, timeScale, client]);
-
-  // Effect to handle data fetching
-  useEffect(() => {
-    const email = session?.user?.email;
-    
-    if (!email) {
-      console.log('Dashboard: No session email, skipping effect');
-      return;
-    }
-    
-    // Check if we've already fetched for this email and timeScale
-    if (fetchStateRef.current.lastEmail === email && fetchStateRef.current.hasFetched[timeScale]) {
-      console.log('Dashboard: Already fetched for this email and timeScale, skipping');
-      return;
-    }
-    
-    // Add a small delay to ensure session is stable and prevent rapid re-fetches
-    const timeoutId = setTimeout(() => {
-      // Double-check that session is still valid
-      if (!session?.user?.email || session.user.email !== email) {
-        console.log('Dashboard: Session changed during timeout, skipping');
-        return;
-      }
-      
-      // Update the last email
-      fetchStateRef.current.lastEmail = email;
-      
-      console.log('Dashboard: Effect triggered for email:', email, 'timeScale:', timeScale);
-      
-      // Reset fetch state
-      fetchStateRef.current.hasFetched = {
-        year: false,
-        month: false,
-        day: false,
-      };
-      setResultList([]);
-      fetchStateRef.current.hasFetched[timeScale] = true;
-
-      fetchData(email);
-    }, 200); // 200ms delay to ensure session stability
-
-    return () => clearTimeout(timeoutId);
-  }, [session?.user?.email, timeScale, fetchData]);
-
-  const handlePeriodChange = useCallback((period: 'year' | 'month' | 'day') => {
-    console.log(period);
-    setTimeScale(period);
-    switch (period) {
-      case 'month':
-        setXMin(new Date(xMax.getTime() - 1000 * 60 * 60 * 24 * 365)); // Shows 1 year
-        break;
-      case 'year':
-        setXMin(new Date(xMax.getTime() - 1000 * 60 * 60 * 24 * 365 * 5)); // Shows 5 years
-        break;
-      case 'day':
-        setXMin(new Date(xMax.getTime() - 1000 * 60 * 60 * 24 * 30)); // Shows 1 month
-        break;
-    }
-  }, [xMax]);
+  function handlePeriodChange(next: Period) {
+    setPeriod(next);
+    const span = { month: 365, year: 365 * 5, day: 30 }[next]; // days shown
+    setXMin(new Date(xMax.getTime() - DAY * span));
+  }
 
   return (
     <div className="flex flex-col gap-5 mt-5">
       <Summary />
-      <div className="flex flex-row justify-between">
-        <div className="flex flex-row gap-2">
-          <DatePick
-            setXMax={setXMax}
-            setXMin={setXMin}
-            xMax={xMax}
-            xMin={xMin}
-          />
-          <select
-            onChange={(e) =>
-              handlePeriodChange(e.target.value as 'year' | 'month' | 'day')
-            }
-            defaultValue={'month'}
-            className="p-1 border-2 border-gray-200 rounded-md"
+      {currencies.size > 1 && (
+        <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
+          You have items in different currencies ({[...currencies].join(', ')}).
+          The totals and the graph add the amounts without converting them, so
+          they are not accurate yet. Currency conversion is coming.
+        </p>
+      )}
+
+      {items.error && (
+        <p role="alert" className="text-red-600">
+          Could not load your items: {errorMessage(items.error)}
+        </p>
+      )}
+
+      {items.data && !hasItems ? (
+        <div className="border border-dashed border-gray-300 rounded p-8 text-center text-gray-600">
+          <p className="mb-3">
+            Add your first asset or liability to start tracking your net worth.
+          </p>
+          <button
+            onClick={openAdd}
+            className="text-white bg-blue-600 px-4 py-2 rounded-md hover:bg-blue-700"
           >
-            <option value="year">Yearly</option>
-            <option value="month">Monthly</option>
-            <option value="day">Daily</option>
-          </select>
-          <select
-            onChange={(e) =>
-              setDataset(
-                e.target.value as 'all' | 'networth' | 'asset' | 'liability',
-              )
-            }
-            className="p-1 border-2 border-gray-200 rounded-md"
-          >
-            <option value="all">All Net Worth</option>
-            <option value="networth">Total Networth</option>
-            <option value="asset">Total Assets</option>
-            <option value="liability">Total Liabilities</option>
-          </select>
+            Add an item
+          </button>
         </div>
-        <CurrencyButton />
-      </div>
-      <Graph
-        xMax={xMax}
-        xMin={xMin}
-        dataset={dataset}
-        historyData={resultList}
-      />
+      ) : (
+        <>
+          <div className="flex flex-row justify-between">
+            <div className="flex flex-row gap-2">
+              <DatePick setXMax={setXMax} setXMin={setXMin} xMax={xMax} xMin={xMin} />
+              <select
+                value={period}
+                onChange={(e) => handlePeriodChange(e.target.value as Period)}
+                className="p-1 border-2 border-gray-200 rounded-md"
+              >
+                <option value="year">Yearly</option>
+                <option value="month">Monthly</option>
+                <option value="day">Daily</option>
+              </select>
+              <select
+                value={dataset}
+                onChange={(e) => setDataset(e.target.value as typeof dataset)}
+                className="p-1 border-2 border-gray-200 rounded-md"
+              >
+                <option value="all">All Net Worth</option>
+                <option value="networth">Total Networth</option>
+                <option value="asset">Total Assets</option>
+                <option value="liability">Total Liabilities</option>
+              </select>
+            </div>
+            <CurrencyButton />
+          </div>
+          {history.error ? (
+            <p role="alert" className="text-red-600">
+              Could not load the graph: {errorMessage(history.error)}
+            </p>
+          ) : history.fetching && !history.data ? (
+            <p>Loading graph…</p>
+          ) : (
+            <Graph xMax={xMax} xMin={xMin} dataset={dataset} historyData={graphData} />
+          )}
+
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-row justify-between items-center">
+              <h2 className="text-lg font-semibold">Recently updated</h2>
+              <select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value as Filter)}
+                className="p-1 border-2 border-gray-200 rounded-md"
+              >
+                <option value="all">All</option>
+                <option value="asset">Assets</option>
+                <option value="liability">Liabilities</option>
+              </select>
+            </div>
+            {items.fetching && !items.data ? (
+              <p>Loading…</p>
+            ) : rows.length === 0 ? (
+              <p className="text-gray-600">Nothing to show for this filter.</p>
+            ) : (
+              <ItemsTable rows={rows} showKind />
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
