@@ -1,40 +1,20 @@
 'use client';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useQuery } from 'urql';
 import { useSession } from 'next-auth/react';
+import { formatMoney } from '@/components/items/shared';
 
 interface Metric {
   title: string;
-  value: number;
+  value: string;
   bgColor: string;
   textColor: string;
 }
-const formatCurrency = (amount: number): string => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(amount);
-};
 
-// GraphQL query to get a list of asset values
-const GET_Asset_Values = `
-  query GetAssetValues {
-    me {
-      asset {
-        value
-      }
-    }
-  }
-`;
-
-// GraphQL query to get a list of liability values
-const GET_Liability_Values = `
-  query GetLiabilityValues {
-    me {
-      liability {
-        value
-      }
-    }
+// Today's totals, already converted to the user's display currency by the server
+const GET_SUMMARY = `
+  query Summary {
+    summary { currency points { asset liability networth } }
   }
 `;
 
@@ -42,60 +22,41 @@ export default function Summary() {
   const { data: session, status } = useSession();
   const skip = status === 'loading' || !session?.user?.email;
 
-  // Execute the query to retreive assets
-  const [assetResult] = useQuery({
-    query: GET_Asset_Values,
-    pause: skip, // Ensure the query runs after the session is ready
-  });
-  const {
-    data: assets,
-    fetching: assetfetching,
-    error: assetError,
-  } = assetResult;
-  const totalAssets = assets?.me.asset.reduce(
-    (acc: number, asset: { value: string }) => acc + Number(asset.value),
-    0,
+  // Changing an item or the display currency makes the totals stale
+  const context = useMemo(
+    () => ({ additionalTypenames: ['Asset', 'Liability', 'User'] }),
+    [],
   );
-
-  // Execute the query to retreive liabilitys
-  const [liabilityResult] = useQuery({
-    query: GET_Liability_Values,
+  const [{ data, fetching, error }] = useQuery({
+    query: GET_SUMMARY,
     pause: skip,
+    context,
   });
-  const {
-    data: liabilities,
-    fetching: liabilityfetching,
-    error: liabilityError,
-  } = liabilityResult;
-  const totalLiabilities = liabilities?.me.liability.reduce(
-    (acc: number, liability: { value: string }) =>
-      acc + Number(liability.value),
-    0,
-  );
 
   if (status === 'loading') return <div>Loading session...</div>;
   if (!session?.user?.email) return <div>No user session found.</div>;
+  if (fetching && !data) return <div>Loading data...</div>;
+  if (error) return <div>Error: {error.message}</div>;
 
-  if (assetfetching || liabilityfetching) return <div>Loading data...</div>;
-  if (assetError) return <div>Error: {assetError.message}</div>;
-  if (liabilityError) return <div>Error: {liabilityError.message}</div>;
+  const { currency, points } = data.summary;
+  const today = points[0];
 
   const metrics: Metric[] = [
     {
       title: 'Your Total Networth',
-      value: totalAssets - totalLiabilities,
+      value: today.networth,
       bgColor: 'bg-blue-600',
       textColor: 'text-white',
     },
     {
       title: 'Your Total Assets',
-      value: totalAssets,
+      value: today.asset,
       bgColor: 'bg-green-600',
       textColor: 'text-white',
     },
     {
       title: 'Your Liabilities',
-      value: totalLiabilities,
+      value: today.liability,
       bgColor: 'bg-orange-600',
       textColor: 'text-white',
     },
@@ -114,7 +75,7 @@ export default function Summary() {
               <p className="text-sm opacity-75">as of today</p>
             </div>
             <p className="text-2xl font-bold tracking-tight">
-              {formatCurrency(metric.value)}
+              {formatMoney(metric.value, currency)}
             </p>
           </div>
         </div>

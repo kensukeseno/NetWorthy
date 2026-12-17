@@ -16,7 +16,10 @@ const DAY = 1000 * 60 * 60 * 24;
 
 const HISTORY_QUERY = `
   query History($scale: HistoryScale!, $from: DateTime!, $to: DateTime!) {
-    history(scale: $scale, from: $from, to: $to) { date asset liability networth }
+    history(scale: $scale, from: $from, to: $to) {
+      currency excluded ratesError
+      points { date asset liability networth }
+    }
   }
 `;
 
@@ -53,13 +56,13 @@ export default function DashBoard() {
       from: toUtcDay(xMin),
       to: toUtcDay(xMax),
     },
-    context: useMemo(() => ({ additionalTypenames: ['Asset', 'Liability'] }), []),
+    context: useMemo(() => ({ additionalTypenames: ['Asset', 'Liability', 'User'] }), []),
   });
   const [items] = useQuery({ query: ITEMS_QUERY });
 
   const graphData = useMemo(
     () =>
-      (history.data?.history ?? []).map(
+      (history.data?.history.points ?? []).map(
         (p: { date: string; asset: string; liability: string; networth: string }) => ({
           date: new Date(p.date).getTime(),
           asset: Number(p.asset),
@@ -86,7 +89,8 @@ export default function DashBoard() {
       .slice(0, 10);
   }, [assets, liabilities, filter]);
 
-  const currencies = new Set([...assets, ...liabilities].map((i) => i.currency.code));
+  const excluded: string[] = history.data?.history.excluded ?? [];
+  const ratesError: string | null = history.data?.history.ratesError ?? null;
 
   function handlePeriodChange(next: Period) {
     setPeriod(next);
@@ -97,11 +101,12 @@ export default function DashBoard() {
   return (
     <div className="flex flex-col gap-5 mt-5">
       <Summary />
-      {currencies.size > 1 && (
+      {(excluded.length > 0 || ratesError) && (
         <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
-          You have items in different currencies ({[...currencies].join(', ')}).
-          The totals and the graph add the amounts without converting them, so
-          they are not accurate yet. Currency conversion is coming.
+          {ratesError}
+          {ratesError && excluded.length > 0 && ' '}
+          {excluded.length > 0 &&
+            `Not included in the totals and the graph, because there is no exchange rate for them: ${excluded.join(', ')}.`}
         </p>
       )}
 
@@ -157,7 +162,13 @@ export default function DashBoard() {
           ) : history.fetching && !history.data ? (
             <p>Loading graph…</p>
           ) : (
-            <Graph xMax={xMax} xMin={xMin} dataset={dataset} historyData={graphData} />
+            <Graph
+              xMax={xMax}
+              xMin={xMin}
+              dataset={dataset}
+              currency={history.data?.history.currency ?? 'USD'}
+              historyData={graphData}
+            />
           )}
 
           <div className="flex flex-col gap-2">

@@ -29,6 +29,8 @@ model User {
   sessions  Session[]
   asset     Asset[]
   liability Liability[]
+  displayCurrencyId Int?      // null means USD
+  displayCurrency   Currency? @relation(fields: [displayCurrencyId], references: [id])
   resetToken        String?   // For password reset
   resetTokenExpiry  DateTime? // When the token expires
 }
@@ -104,6 +106,8 @@ model Currency {
 
   asset     Asset[]
   liability Liability[]
+  users     User[]
+  rates     ExchangeRate[]
 	@@map("Currency")
 }
 
@@ -144,4 +148,17 @@ model LiabilityHistory {
 
   // One balance per item per day (dates are stored as midnight UTC)
   @@unique([liabilityId, timestamp])
+}
+
+// How many units of a currency one US dollar buys on a date.
+// USD is the base and has no rows. Dates are midnight UTC, like balance dates.
+model ExchangeRate {
+  id         Int      @id @default(autoincrement())
+  date       DateTime
+  currencyId Int
+  rate       Decimal  @db.Decimal(24, 10)
+
+  currency Currency @relation(fields: [currencyId], references: [id], onDelete: Cascade)
+
+  @@unique([date, currencyId])
 }

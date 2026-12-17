@@ -9,11 +9,13 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
+import { formatMoney } from '@/components/items/shared';
 
 interface GraphProps {
   xMax: Date;
   xMin: Date;
   dataset: string;
+  currency: string; // every amount is in this currency
   historyData: {
     date: number;
     asset: number;
@@ -52,8 +54,13 @@ const Graph = (prop: GraphProps) => {
             axisLine={false}
             tickLine={false}
             tick={{ fontSize: 12, fill: '#666' }}
+            tickFormatter={(value) =>
+              new Intl.NumberFormat('en-US', { notation: 'compact' }).format(value)
+            }
           />
           <Tooltip
+            formatter={(value) => formatMoney(Number(value), prop.currency)}
+            labelFormatter={(timestamp) => new Date(timestamp).toLocaleDateString()}
             contentStyle={{
               backgroundColor: 'white',
               border: '1px solid #ccc',
