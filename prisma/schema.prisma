@@ -67,6 +67,8 @@ model Asset {
   typeId     Int
   value      Decimal
   currencyId Int
+  acquiredAt DateTime
+  notes      String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @default(now())
 
@@ -82,7 +84,10 @@ model AssetHistory {
   value     Decimal
   timestamp DateTime @default(now())
 
-  asset Asset @relation(fields: [assetId], references: [id])
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  // One balance per item per day (dates are stored as midnight UTC)
+  @@unique([assetId, timestamp])
 }
 
 model AssetType {
@@ -112,6 +117,8 @@ model Liability {
   referenceUrl   String?
   monthlyPayment Decimal?
   interestRate   Decimal?
+  acquiredAt     DateTime
+  notes          String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @default(now())
 
@@ -133,5 +140,8 @@ model LiabilityHistory {
   value       Decimal
   timestamp   DateTime @default(now())
 
-  liability Liability @relation(fields: [liabilityId], references: [id])
+  liability Liability @relation(fields: [liabilityId], references: [id], onDelete: Cascade)
+
+  // One balance per item per day (dates are stored as midnight UTC)
+  @@unique([liabilityId, timestamp])
 }

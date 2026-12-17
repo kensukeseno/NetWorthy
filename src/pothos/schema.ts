@@ -263,6 +263,7 @@ builder.mutationType({
           ...query,
           data: {
             userId: requireUser(ctx),
+            acquiredAt: new Date(), // replaced by the real date acquired in #57
             name: args.data.name,
             typeId: args.data.typeId,
             value: args.data.value,
@@ -284,6 +285,7 @@ builder.mutationType({
           ...query,
           data: {
             userId: requireUser(ctx),
+            acquiredAt: new Date(), // replaced by the real date acquired in #57
             name: args.data.name,
             typeId: args.data.typeId,
             value: args.data.value,
