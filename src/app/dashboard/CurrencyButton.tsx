@@ -1,34 +1,45 @@
 'use client';
-import { useQuery } from 'urql';
+import { useQuery, useMutation } from 'urql';
 import Select from 'react-select';
+import { useState } from 'react';
+import { errorMessage } from '@/components/items/shared';
 
-// GraphQL query
 const GET_CURRENCIES = `
   query GetCurrencies {
-    currencies {
-      code
-      country
-    }
+    currencies { id code country }
+    me { id displayCurrency { id code } }
   }
 `;
 
+const SET_DISPLAY_CURRENCY = `
+  mutation SetDisplayCurrency($id: Int!) {
+    setDisplayCurrency(currencyId: $id) { id displayCurrency { id code } }
+  }
+`;
+
+interface Option {
+  value: number;
+  code: string;
+  label: React.ReactNode;
+}
+
+// Chooses the currency that totals and the graph are shown in.
+// The choice is saved on the account.
 export default function CurrencyDropdown() {
-  // Execute the query
-  const [result] = useQuery({ query: GET_CURRENCIES });
+  const [{ data, fetching, error }] = useQuery({ query: GET_CURRENCIES });
+  const [saving, save] = useMutation(SET_DISPLAY_CURRENCY);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const { data, fetching, error } = result;
-
-  // Handle loading state
-  if (fetching) return <div>Loading currencies...</div>;
-
-  // Handle error state
+  if (fetching && !data) return <div>Loading currencies...</div>;
   if (error) return <div>Error: {error.message}</div>;
 
-  const options = data?.currencies?.map(
-    (currency: { code: string; country: string }) => ({
-      value: currency.code,
+  const options: Option[] = (data?.currencies ?? []).map(
+    (currency: { id: number; code: string; country: string }) => ({
+      value: currency.id,
+      code: currency.code,
       label: (
         <div className="flex items-center gap-2 ">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={`https://cdnjs.cloudflare.com/ajax/libs/flag-icon-css/3.5.0/flags/4x3/${currency.country}.svg`}
             alt={currency.code}
@@ -39,6 +50,29 @@ export default function CurrencyDropdown() {
       ),
     }),
   );
+  // No saved choice means US dollars
+  const currentCode = data?.me?.displayCurrency?.code ?? 'USD';
+  const current = options.find((o) => o.code === currentCode) ?? options[0];
 
-  return <Select options={options} defaultValue={options[0]} />;
+  return (
+    <div className="flex flex-col items-end">
+      <Select
+        aria-label="Display currency"
+        options={options}
+        value={current}
+        isDisabled={saving.fetching}
+        onChange={async (option) => {
+          if (!option) return;
+          setSaveError(null);
+          const result = await save({ id: option.value });
+          if (result.error) setSaveError(errorMessage(result.error));
+        }}
+      />
+      {saveError && (
+        <p role="alert" className="text-sm text-red-600">
+          {saveError}
+        </p>
+      )}
+    </div>
+  );
 }
