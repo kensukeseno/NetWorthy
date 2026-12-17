@@ -9,12 +9,18 @@ import {
   createAsset,
   createLiability,
   notFound,
+  userError,
   updateAsset,
   updateAssetBalance,
   updateLiability,
   updateLiabilityBalance,
 } from '../../lib/items';
-import { history, type HistoryPoint } from '../../lib/history';
+import {
+  history,
+  summary,
+  type HistoryPoint,
+  type HistoryResult,
+} from '../../lib/history';
 
 // Register custom scalars with the builder
 builder.addScalarType('Decimal', GraphQLDecimal, {});
@@ -77,6 +83,8 @@ builder.prismaObject('User', {
     email: t.exposeString('email'),
     asset: t.relation('asset'),
     liability: t.relation('liability'),
+    // null means US dollars
+    displayCurrency: t.relation('displayCurrency', { nullable: true }),
   }),
 });
 
@@ -238,6 +246,18 @@ HistoryPointRef.implement({
   }),
 });
 
+const HistoryResultRef = builder.objectRef<HistoryResult>('HistoryResult');
+HistoryResultRef.implement({
+  description:
+    "Totals in the user's display currency. Items without an exchange rate are left out and listed in excluded.",
+  fields: (t) => ({
+    currency: t.exposeString('currency'),
+    points: t.field({ type: [HistoryPointRef], resolve: (r) => r.points }),
+    excluded: t.exposeStringList('excluded'),
+    ratesError: t.exposeString('ratesError', { nullable: true }),
+  }),
+});
+
 // Define Query types. Every query requires a signed-in user.
 builder.queryType({
   fields: (t) => ({
@@ -297,10 +317,15 @@ builder.queryType({
         return prisma.currency.findMany({ ...query, orderBy: { id: 'asc' } });
       },
     }),
+    summary: t.field({
+      description: "Today's totals in the signed-in user's display currency",
+      type: HistoryResultRef,
+      resolve: (_root, _args, ctx) => summary(requireUser(ctx)),
+    }),
     history: t.field({
       description:
         "Totals of the signed-in user's assets and liabilities from one date to another: one point per period start, plus both ends",
-      type: [HistoryPointRef],
+      type: HistoryResultRef,
       args: {
         scale: t.arg({ type: HistoryScale, required: true }),
         from: t.arg({ type: 'DateTime', required: true }),
@@ -433,6 +458,23 @@ builder.mutationType({
         return prisma.liability.findUniqueOrThrow({
           ...query,
           where: { id: args.id },
+        });
+      },
+    }),
+    setDisplayCurrency: t.prismaField({
+      description: 'choose the currency totals are shown in',
+      type: 'User',
+      args: { currencyId: t.arg.int({ required: true }) },
+      resolve: async (query, _root, args, ctx) => {
+        const userId = requireUser(ctx);
+        const currency = await prisma.currency.findUnique({
+          where: { id: args.currencyId },
+        });
+        if (!currency) throw userError('Choose a valid currency.');
+        return prisma.user.update({
+          ...query,
+          where: { id: userId },
+          data: { displayCurrencyId: currency.id },
         });
       },
     }),

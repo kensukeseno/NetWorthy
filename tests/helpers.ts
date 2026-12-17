@@ -1,13 +1,18 @@
 import { graphql } from 'graphql';
 import prisma from '../lib/prisma';
 import { schema } from '../src/pothos/schema';
+import { setRateSource } from '../lib/rates';
 
 // Empty every table and add the reference data every test needs:
 // 2 currencies, 2 asset types, 2 liability types and 2 users (A and B).
 export async function resetDatabase() {
+  // Tests never reach the real exchange rate service
+  setRateSource(async () => {
+    throw new Error('No network in tests');
+  });
   await prisma.$executeRawUnsafe(
     `TRUNCATE "User", "Account", "Session", "Asset", "AssetHistory", "AssetType",
-       "Currency", "Liability", "LiabilityHistory", "LiabilityType" RESTART IDENTITY CASCADE`,
+       "Currency", "ExchangeRate", "Liability", "LiabilityHistory", "LiabilityType" RESTART IDENTITY CASCADE`,
   );
   await prisma.currency.createMany({
     data: [

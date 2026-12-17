@@ -95,7 +95,7 @@ describe('signed out', () => {
     expectFailure(
       await run(
         null,
-        '{ history(scale: MONTH, from: "2026-01-01T00:00:00Z", to: "2026-02-01T00:00:00Z") { date } }',
+        '{ history(scale: MONTH, from: "2026-01-01T00:00:00Z", to: "2026-02-01T00:00:00Z") { points { date } } }',
       ),
       'UNAUTHENTICATED',
     );
@@ -417,11 +417,13 @@ describe("a user cannot reach another user's items", () => {
 
 describe('history query', () => {
   const HISTORY = `query($scale: HistoryScale!, $from: DateTime!, $to: DateTime!) {
-    history(scale: $scale, from: $from, to: $to) { date asset liability networth }
+    history(scale: $scale, from: $from, to: $to) {
+      points { date asset liability networth }
+    }
   }`;
   const points = (data: Record<string, any>) => // eslint-disable-line @typescript-eslint/no-explicit-any
    
-    (data.history as { date: string; asset: string; liability: string; networth: string }[]).map((p) => [p.date.slice(0, 10), p.asset, p.liability, p.networth]);
+    (data.history.points as { date: string; asset: string; liability: string; networth: string }[]).map((p) => [p.date.slice(0, 10), p.asset, p.liability, p.networth]);
 
   it('gives zeros for a user with nothing', async () => {
     const data = await runOk(A, HISTORY, {
@@ -492,7 +494,7 @@ describe('history query', () => {
       from: '2026-02-01T00:00:00.000Z',
       to: '2026-02-01T00:00:00.000Z',
     });
-    expect(data.history[0].asset).toBe('0.3'); // not 0.30000000000000004
+    expect(data.history.points[0].asset).toBe('0.3'); // not 0.30000000000000004
   });
 
   it('rejects a backwards or far too large range', async () => {
