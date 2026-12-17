@@ -5,6 +5,16 @@ import prisma from '../../lib/prisma';
 import bcrypt from 'bcryptjs';
 import { GraphQLDecimal } from './decimal';
 import { GraphQLDateTime } from 'graphql-scalars';
+import {
+  createAsset,
+  createLiability,
+  notFound,
+  updateAsset,
+  updateAssetBalance,
+  updateLiability,
+  updateLiabilityBalance,
+} from '../../lib/items';
+import { history, type HistoryPoint } from '../../lib/history';
 
 // Register custom scalars with the builder
 builder.addScalarType('Decimal', GraphQLDecimal, {});
@@ -20,13 +30,16 @@ const UserCreateInput = builder.inputType('UserCreateInput', {
 });
 
 // The owner of a new asset or liability is always the signed-in user,
-// so the inputs have no userId
+// so the inputs have no userId.
+// "acquiredAt" is the date acquired (or incurred), as midnight UTC of that day.
 const AssetCreateInput = builder.inputType('AssetCreateInput', {
   fields: (t) => ({
     name: t.field({ type: 'String', required: true }),
     typeId: t.field({ type: 'Int', required: true }),
     value: t.field({ type: 'Decimal', required: true }),
     currencyId: t.field({ type: 'Int', required: true }),
+    acquiredAt: t.field({ type: 'DateTime', required: true }),
+    notes: t.field({ type: 'String', required: false }),
   }),
 });
 
@@ -36,9 +49,22 @@ const LiabilityCreateInput = builder.inputType('LiabilityCreateInput', {
     typeId: t.field({ type: 'Int', required: true }),
     value: t.field({ type: 'Decimal', required: true }),
     currencyId: t.field({ type: 'Int', required: true }),
+    acquiredAt: t.field({ type: 'DateTime', required: true }),
+    notes: t.field({ type: 'String', required: false }),
     referenceUrl: t.field({ type: 'String', required: false }),
     monthlyPayment: t.field({ type: 'Decimal', required: false }),
     interestRate: t.field({ type: 'Decimal', required: false }),
+  }),
+});
+
+// The details of an item that can be edited. Balances are changed separately.
+const ItemUpdateInput = builder.inputType('ItemUpdateInput', {
+  fields: (t) => ({
+    name: t.field({ type: 'String', required: true }),
+    typeId: t.field({ type: 'Int', required: true }),
+    currencyId: t.field({ type: 'Int', required: true }),
+    acquiredAt: t.field({ type: 'DateTime', required: true }),
+    notes: t.field({ type: 'String', required: false }),
   }),
 });
 
@@ -59,8 +85,22 @@ builder.prismaObject('Asset', {
     id: t.exposeString('id'),
     name: t.exposeString('name'),
     value: t.expose('value', { type: 'Decimal' }),
+    acquiredAt: t.expose('acquiredAt', { type: 'DateTime' }),
+    notes: t.exposeString('notes', { nullable: true }),
     createdAt: t.expose('createdAt', { type: 'DateTime' }),
     updatedAt: t.expose('updatedAt', { type: 'DateTime' }),
+    balanceDate: t.field({
+      description: 'The date of the latest balance, which is the current value',
+      type: 'DateTime',
+      resolve: async (asset) => {
+        const latest = await prisma.assetHistory.findFirst({
+          where: { assetId: asset.id },
+          orderBy: { timestamp: 'desc' },
+          select: { timestamp: true },
+        });
+        return latest?.timestamp ?? asset.acquiredAt;
+      },
+    }),
     user: t.relation('user'),
     assetType: t.relation('assetType'),
     currency: t.relation('currency'),
@@ -118,6 +158,8 @@ builder.prismaObject('Liability', {
     id: t.exposeString('id'),
     name: t.exposeString('name'),
     value: t.expose('value', { type: 'Decimal' }),
+    acquiredAt: t.expose('acquiredAt', { type: 'DateTime' }),
+    notes: t.exposeString('notes', { nullable: true }),
     referenceUrl: t.exposeString('referenceUrl', { nullable: true }),
     monthlyPayment: t.expose('monthlyPayment', {
       type: 'Decimal',
@@ -126,6 +168,18 @@ builder.prismaObject('Liability', {
     interestRate: t.expose('interestRate', { type: 'Decimal', nullable: true }),
     createdAt: t.expose('createdAt', { type: 'DateTime' }),
     updatedAt: t.expose('updatedAt', { type: 'DateTime' }),
+    balanceDate: t.field({
+      description: 'The date of the latest balance, which is the current value',
+      type: 'DateTime',
+      resolve: async (liability) => {
+        const latest = await prisma.liabilityHistory.findFirst({
+          where: { liabilityId: liability.id },
+          orderBy: { timestamp: 'desc' },
+          select: { timestamp: true },
+        });
+        return latest?.timestamp ?? liability.acquiredAt;
+      },
+    }),
     user: t.relation('user'),
     liabilityType: t.relation('liabilityType'),
     currency: t.relation('currency'),
@@ -169,6 +223,21 @@ builder.prismaObject('LiabilityHistory', {
   }),
 });
 
+// Totals over time, for the dashboard graph
+const HistoryScale = builder.enumType('HistoryScale', {
+  values: ['YEAR', 'MONTH', 'DAY'] as const,
+});
+
+const HistoryPointRef = builder.objectRef<HistoryPoint>('HistoryPoint');
+HistoryPointRef.implement({
+  fields: (t) => ({
+    date: t.expose('date', { type: 'DateTime' }),
+    asset: t.expose('asset', { type: 'Decimal' }),
+    liability: t.expose('liability', { type: 'Decimal' }),
+    networth: t.expose('networth', { type: 'Decimal' }),
+  }),
+});
+
 // Define Query types. Every query requires a signed-in user.
 builder.queryType({
   fields: (t) => ({
@@ -188,6 +257,7 @@ builder.queryType({
         prisma.asset.findMany({
           ...query,
           where: { userId: requireUser(ctx) },
+          orderBy: { name: 'asc' },
         }),
     }),
     liabilities: t.prismaField({
@@ -197,6 +267,7 @@ builder.queryType({
         prisma.liability.findMany({
           ...query,
           where: { userId: requireUser(ctx) },
+          orderBy: { name: 'asc' },
         }),
     }),
     assetTypes: t.prismaField({
@@ -204,7 +275,7 @@ builder.queryType({
       type: ['AssetType'],
       resolve: (query, _root, _args, ctx) => {
         requireUser(ctx);
-        return prisma.assetType.findMany({ ...query });
+        return prisma.assetType.findMany({ ...query, orderBy: { id: 'asc' } });
       },
     }),
     liabilityTypes: t.prismaField({
@@ -212,7 +283,10 @@ builder.queryType({
       type: ['LiabilityType'],
       resolve: (query, _root, _args, ctx) => {
         requireUser(ctx);
-        return prisma.liabilityType.findMany({ ...query });
+        return prisma.liabilityType.findMany({
+          ...query,
+          orderBy: { id: 'asc' },
+        });
       },
     }),
     currencies: t.prismaField({
@@ -220,8 +294,20 @@ builder.queryType({
       type: ['Currency'],
       resolve: (query, _root, _args, ctx) => {
         requireUser(ctx);
-        return prisma.currency.findMany({ ...query });
+        return prisma.currency.findMany({ ...query, orderBy: { id: 'asc' } });
       },
+    }),
+    history: t.field({
+      description:
+        "Totals of the signed-in user's assets and liabilities from one date to another: one point per period start, plus both ends",
+      type: [HistoryPointRef],
+      args: {
+        scale: t.arg({ type: HistoryScale, required: true }),
+        from: t.arg({ type: 'DateTime', required: true }),
+        to: t.arg({ type: 'DateTime', required: true }),
+      },
+      resolve: (_root, args, ctx) =>
+        history(requireUser(ctx), args.from, args.to, args.scale),
     }),
   }),
 });
@@ -249,52 +335,120 @@ builder.mutationType({
           },
         }),
     }),
+
     addAsset: t.prismaField({
-      description: 'create a new asset for the signed-in user',
+      description: 'create a new asset, with its first balance, for the signed-in user',
+      type: 'Asset',
+      args: { data: t.arg({ type: AssetCreateInput, required: true }) },
+      resolve: async (query, _root, args, ctx) => {
+        const id = await createAsset(requireUser(ctx), args.data);
+        return prisma.asset.findUniqueOrThrow({ ...query, where: { id } });
+      },
+    }),
+    updateAssetBalance: t.prismaField({
+      description:
+        'add (or replace) the balance of an asset for one day. The current value becomes the latest balance',
       type: 'Asset',
       args: {
-        data: t.arg({
-          type: AssetCreateInput,
-          required: true,
-        }),
+        id: t.arg.string({ required: true }),
+        value: t.arg({ type: 'Decimal', required: true }),
+        date: t.arg({ type: 'DateTime', required: true }),
       },
-      resolve: async (query, _root, args, ctx) =>
-        prisma.asset.create({
+      resolve: async (query, _root, args, ctx) => {
+        const userId = requireUser(ctx);
+        await updateAssetBalance(userId, args.id, args.value, args.date);
+        return prisma.asset.findUniqueOrThrow({
           ...query,
-          data: {
-            userId: requireUser(ctx),
-            acquiredAt: new Date(), // replaced by the real date acquired in #57
-            name: args.data.name,
-            typeId: args.data.typeId,
-            value: args.data.value,
-            currencyId: args.data.currencyId,
-          },
-        }),
+          where: { id: args.id },
+        });
+      },
     }),
+    updateAsset: t.prismaField({
+      description: "change an asset's details (not its balances)",
+      type: 'Asset',
+      args: {
+        id: t.arg.string({ required: true }),
+        data: t.arg({ type: ItemUpdateInput, required: true }),
+      },
+      resolve: async (query, _root, args, ctx) => {
+        await updateAsset(requireUser(ctx), args.id, args.data);
+        return prisma.asset.findUniqueOrThrow({
+          ...query,
+          where: { id: args.id },
+        });
+      },
+    }),
+    deleteAsset: t.prismaField({
+      description: 'delete an asset and its history',
+      type: 'Asset',
+      args: { id: t.arg.string({ required: true }) },
+      resolve: async (query, _root, args, ctx) => {
+        const item = await prisma.asset.findFirst({
+          ...query,
+          where: { id: args.id, userId: requireUser(ctx) },
+        });
+        if (!item) throw notFound();
+        await prisma.asset.delete({ where: { id: args.id } });
+        return item;
+      },
+    }),
+
     addLiability: t.prismaField({
-      description: 'create a new liability for the signed-in user',
+      description:
+        'create a new liability, with its first balance, for the signed-in user',
+      type: 'Liability',
+      args: { data: t.arg({ type: LiabilityCreateInput, required: true }) },
+      resolve: async (query, _root, args, ctx) => {
+        const id = await createLiability(requireUser(ctx), args.data);
+        return prisma.liability.findUniqueOrThrow({ ...query, where: { id } });
+      },
+    }),
+    updateLiabilityBalance: t.prismaField({
+      description:
+        'add (or replace) the balance of a liability for one day. The current value becomes the latest balance',
       type: 'Liability',
       args: {
-        data: t.arg({
-          type: LiabilityCreateInput,
-          required: true,
-        }),
+        id: t.arg.string({ required: true }),
+        value: t.arg({ type: 'Decimal', required: true }),
+        date: t.arg({ type: 'DateTime', required: true }),
       },
-      resolve: async (query, _root, args, ctx) =>
-        prisma.liability.create({
+      resolve: async (query, _root, args, ctx) => {
+        const userId = requireUser(ctx);
+        await updateLiabilityBalance(userId, args.id, args.value, args.date);
+        return prisma.liability.findUniqueOrThrow({
           ...query,
-          data: {
-            userId: requireUser(ctx),
-            acquiredAt: new Date(), // replaced by the real date acquired in #57
-            name: args.data.name,
-            typeId: args.data.typeId,
-            value: args.data.value,
-            currencyId: args.data.currencyId,
-            referenceUrl: args.data.referenceUrl ?? null,
-            monthlyPayment: args.data.monthlyPayment ?? null,
-            interestRate: args.data.interestRate ?? null,
-          },
-        }),
+          where: { id: args.id },
+        });
+      },
+    }),
+    updateLiability: t.prismaField({
+      description: "change a liability's details (not its balances)",
+      type: 'Liability',
+      args: {
+        id: t.arg.string({ required: true }),
+        data: t.arg({ type: ItemUpdateInput, required: true }),
+      },
+      resolve: async (query, _root, args, ctx) => {
+        await updateLiability(requireUser(ctx), args.id, args.data);
+        return prisma.liability.findUniqueOrThrow({
+          ...query,
+          where: { id: args.id },
+        });
+      },
+    }),
+    deleteLiability: t.prismaField({
+      description: 'delete a liability and its history',
+      type: 'Liability',
+      args: { id: t.arg.string({ required: true }) },
+      resolve: async (query, _root, args, ctx) => {
+        const item = await prisma.liability.findFirst({
+          ...query,
+          where: { id: args.id, userId: requireUser(ctx) },
+        });
+        if (!item) throw notFound();
+        await prisma.liability.delete({ where: { id: args.id } });
+        return item;
+      },
     }),
   }),
 });
