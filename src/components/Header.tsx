@@ -20,9 +20,9 @@ export default function Header({
   const { data: session } = useSession();
 
   return (
-    <div className="flex flex-row justify-between">
+    <div className="flex flex-row justify-between gap-2">
       {!hideWelcome && (
-        <div className="text-2xl font-medium">
+        <div className="text-xl md:text-2xl font-medium">
           Welcome Back, {session?.user?.name}
         </div>
       )}

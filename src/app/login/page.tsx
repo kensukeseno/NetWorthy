@@ -6,7 +6,7 @@ import { Suspense } from 'react';
 
 export default function LogInPage() {
   return (
-    <div className="my-auto m-auto flex flex-col gap-3 min-w-min w-1/2">
+    <div className="my-auto m-auto flex flex-col gap-3 w-full max-w-sm py-8 md:w-1/2">
       <div>
         <h2 className="font-bold text-lg mb-1">Sign in to your account</h2>
         <p>

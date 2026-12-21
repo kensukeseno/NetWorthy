@@ -6,14 +6,14 @@ import { redirect } from 'next/navigation';
 export default function SignUpPage() {
   return (
     <main className="flex flex-row">
-      <div className="h-screen w-1/2 flex items-center justify-center">
+      <div className="hidden md:flex h-screen w-1/2 items-center justify-center">
         <img alt=""
           src="/images/dashboard.png"
           className="h-full w-full object-cover"
         />
       </div>
-      <div className=" h-screen w-1/2 flex flex-col">
-        <div className="my-auto m-auto flex flex-col gap-3 min-w-min w-1/2">
+      <div className="min-h-screen w-full md:h-screen md:w-1/2 flex flex-col px-4">
+        <div className="my-auto m-auto flex flex-col gap-3 w-full max-w-sm py-8 md:w-1/2">
           <div>
             <h2 className="font-bold text-lg mb-1">Create your account</h2>
             <p>
