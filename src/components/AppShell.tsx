@@ -3,6 +3,7 @@ import { useSession } from 'next-auth/react';
 import { redirect } from 'next/navigation';
 import SideBar from '@/components/SideBar';
 import Header from '@/components/Header';
+import MobileMenu from '@/components/MobileMenu';
 import { ItemsProvider, useItemActions } from '@/components/items/ItemsContext';
 
 function ShellContent({
@@ -15,10 +16,11 @@ function ShellContent({
   const { openAdd } = useItemActions();
   return (
     <>
-      <div className="fixed top-0 left-0 w-[20%]">
+      <div className="hidden md:block fixed top-0 left-0 w-[20%]">
         <SideBar />
       </div>
-      <div className="relative flex flex-col p-5 top-0 left-[20%] w-[80%]">
+      <MobileMenu />
+      <div className="relative flex flex-col p-3 md:p-5 md:top-0 md:left-[20%] md:w-[80%]">
         <Header hideWelcome={!welcome} onClick={openAdd} />
         {children}
       </div>

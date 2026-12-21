@@ -40,7 +40,7 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="my-auto m-auto flex flex-col gap-3 min-w-min w-1/2">
+    <div className="my-auto m-auto flex flex-col gap-3 w-full max-w-sm py-8 md:w-1/2">
       <div>
         <h2 className="font-bold text-lg mb-1">Reset your password</h2>
         <p className="mb-4">Enter your new password below.</p>

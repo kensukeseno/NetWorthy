@@ -63,11 +63,11 @@ export default function Summary() {
   ];
 
   return (
-    <div className="flex flex-row gap-4 w-full max-w-6xl mx-auto">
+    <div className="flex flex-col md:flex-row gap-3 md:gap-4 w-full max-w-6xl mx-auto">
       {metrics.map((metric, index) => (
         <div
           key={index}
-          className={`${metric.bgColor} ${metric.textColor} ${index == 0 ? 'flex-2' : 'flex-1'} rounded-sm p-3 content-center`}
+          className={`${metric.bgColor} ${metric.textColor} ${index == 0 ? 'md:flex-2' : 'md:flex-1'} rounded-sm p-3 content-center`}
         >
           <div className=" flex flex-row flex-wrap items-center justify-between">
             <div>

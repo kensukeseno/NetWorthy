@@ -99,7 +99,7 @@ export default function DashBoard() {
   }
 
   return (
-    <div className="flex flex-col gap-5 mt-5">
+    <div className="flex flex-col gap-4 md:gap-5 mt-3 md:mt-5">
       <Summary />
       {(excluded.length > 0 || ratesError) && (
         <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
@@ -130,8 +130,8 @@ export default function DashBoard() {
         </div>
       ) : (
         <>
-          <div className="flex flex-row justify-between">
-            <div className="flex flex-row gap-2">
+          <div className="flex flex-col md:flex-row gap-2 md:justify-between">
+            <div className="flex flex-row flex-wrap gap-2">
               <DatePick setXMax={setXMax} setXMin={setXMin} xMax={xMax} xMin={xMin} />
               <select
                 value={period}

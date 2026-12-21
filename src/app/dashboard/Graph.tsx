@@ -26,14 +26,14 @@ interface GraphProps {
 
 const Graph = (prop: GraphProps) => {
   return (
-    <div className="w-full h-96 p-4 bg-white">
+    <div className="w-full h-72 md:h-96 p-1 md:p-4 bg-white">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
           data={prop.historyData}
           margin={{
             top: 5,
-            right: 30,
-            left: 20,
+            right: 16,
+            left: 0,
             bottom: 5,
           }}
         >
