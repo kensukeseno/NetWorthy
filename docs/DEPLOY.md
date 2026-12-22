@@ -249,7 +249,40 @@ required_status_checks (context `build`). Two older rulesets (MainBranchProtect 
 MainBranchCodeReview) are switched off and apply to no branch. They date from when the project had
 a team; the second one requires an approving review, so do not switch it on.
 
+## 9. Daily exchange-rate update
+
+Cloud Scheduler job `update-rates` (region `us-west1`) calls `POST /api/cron/rates` every day at
+17:30 Europe/Berlin, shortly after the European Central Bank publishes its rates. The endpoint
+fetches every day since the oldest balance and stores what is missing.
+
+**Who may call it.** Only the scheduler. Each call carries a Google identity token for the
+`networthy-scheduler` account. The app checks Google's signature, that the token was made for
+the app's address, and that its email is the one in `CRON_SERVICE_ACCOUNT`. If that setting is
+missing, every call is refused, so the endpoint is safe even once the site is public.
+
+**If it fails** (the rate service is down, say), stored rates stay as they are, the error is
+written to the Cloud Run logs and the scheduler records the run as failed. The dashboard still
+works and tries to fetch missing rates itself when opened, so a missed day is made up.
+
+Created with:
+
+```
+gcloud iam service-accounts create networthy-scheduler --project networthy-auth
+gcloud run services add-iam-policy-binding networthy --region us-west1 --project networthy-auth \
+  --member=serviceAccount:networthy-scheduler@networthy-auth.iam.gserviceaccount.com --role=roles/run.invoker
+gcloud scheduler jobs create http update-rates --location us-west1 --project networthy-auth \
+  --schedule="30 17 * * *" --time-zone="Europe/Berlin" --http-method=POST \
+  --uri=https://networthy-873669796875.us-west1.run.app/api/cron/rates \
+  --oidc-service-account-email=networthy-scheduler@networthy-auth.iam.gserviceaccount.com \
+  --oidc-token-audience=https://networthy-873669796875.us-west1.run.app \
+  --attempt-deadline=120s --max-retry-attempts=3
+```
+
+(The `run.invoker` grant is needed only while the service is private.) Run it now with
+`gcloud scheduler jobs run update-rates --location us-west1 --project networthy-auth`, and read
+the result with `gcloud run services logs read networthy --region us-west1 --project networthy-auth --limit 20`.
+
 ## Still to do
 
-Each item is a GitHub issue in the "M5: Move to GCP" milestone: the scheduled rate update (#77), password-reset email (#79)
+Each item is a GitHub issue in the "M5: Move to GCP" milestone: password-reset email (#79)
 and opening the site (#80).
