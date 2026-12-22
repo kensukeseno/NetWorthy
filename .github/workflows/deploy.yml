@@ -75,7 +75,7 @@ jobs:
             --service-account "networthy-app@$PROJECT_ID.iam.gserviceaccount.com" \
             --port 8080 --cpu 1 --memory 512Mi \
             --min-instances 0 --max-instances 2 \
-            --set-env-vars "NEXTAUTH_URL=$APP_URL" \
+            --set-env-vars "NEXTAUTH_URL=$APP_URL,CRON_SERVICE_ACCOUNT=networthy-scheduler@$PROJECT_ID.iam.gserviceaccount.com" \
             --set-secrets "DATABASE_URL=database-url:latest,NEXTAUTH_SECRET=nextauth-secret:latest,GOOGLE_CLIENT_ID=google-client-id:latest,GOOGLE_CLIENT_SECRET=google-client-secret:latest,ALLOWED_EMAILS=allowed-emails:latest" \
             --no-allow-unauthenticated
 

@@ -78,7 +78,11 @@ async function fetchAndStore(from: Date, to: Date) {
 
 // Make sure rates are stored for every day from `oldest` up to `today`.
 // Throws if the service cannot be reached; rates already stored stay as they are.
-export async function ensureRates(oldest: Date, today: Date): Promise<void> {
+export async function ensureRates(
+  oldest: Date,
+  today: Date,
+  force = false,
+): Promise<void> {
   const start = new Date(Math.max(oldest.getTime(), EARLIEST_RATE_DATE.getTime()));
   const { _min, _max } = await prisma.exchangeRate.aggregate({
     _min: { date: true },
@@ -96,7 +100,7 @@ export async function ensureRates(oldest: Date, today: Date): Promise<void> {
   }
   // Newer days than any stored rate. Weekends bring nothing new, so ask at most
   // once every few hours.
-  if (_max.date < today && Date.now() - lastTopUp > RETRY_AFTER_MS) {
+  if (_max.date < today && (force || Date.now() - lastTopUp > RETRY_AFTER_MS)) {
     // After a failure, try again in 5 minutes rather than at every request
     lastTopUp = Date.now() - RETRY_AFTER_MS + 5 * 60 * 1000;
     await fetchAndStore(_max.date, today);
@@ -121,4 +125,23 @@ export async function loadRateTable(from: Date, to: Date): Promise<RateTable> {
     rate: r.rate,
   }));
   return buildRateTable(rateRows);
+}
+
+// The daily update run by Cloud Scheduler: fetch every day since the oldest balance
+// of any user, ignoring the "asked recently" pause. Throws if the service is down.
+export async function updateRates(
+  now: Date = new Date(),
+): Promise<{ before: number; after: number }> {
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const [asset, liability] = await Promise.all([
+    prisma.assetHistory.aggregate({ _min: { timestamp: true } }),
+    prisma.liabilityHistory.aggregate({ _min: { timestamp: true } }),
+  ]);
+  const oldest = [asset._min.timestamp, liability._min.timestamp]
+    .filter((d): d is Date => d !== null)
+    // With no history yet, start a month back
+    .reduce((min, d) => (d < min ? d : min), new Date(today.getTime() - 30 * DAY_MS));
+  const before = await prisma.exchangeRate.count();
+  await ensureRates(oldest, today, true);
+  return { before, after: await prisma.exchangeRate.count() };
 }
