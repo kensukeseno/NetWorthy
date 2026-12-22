@@ -79,8 +79,10 @@ jobs:
             --set-secrets "DATABASE_URL=database-url:latest,NEXTAUTH_SECRET=nextauth-secret:latest,GOOGLE_CLIENT_ID=google-client-id:latest,GOOGLE_CLIENT_SECRET=google-client-secret:latest" \
             --no-allow-unauthenticated
 
-      - name: Show the address
+      # Cloud Run gives a service more than one address. The sign-in address
+      # (NEXTAUTH_URL) must be one of them, or sign-in redirects will break.
+      - name: Check the sign-in address
         run: |
-          actual="$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
-          echo "Service address: $actual"
-          test "$actual" = "$APP_URL" || { echo "::error::NEXTAUTH_URL ($APP_URL) does not match the real address ($actual)"; exit 1; }
+          urls="$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format='value(metadata.annotations["run.googleapis.com/urls"])')"
+          echo "Service addresses: $urls"
+          echo "$urls" | grep -qF "$APP_URL" || { echo "::error::NEXTAUTH_URL ($APP_URL) is not one of the service's addresses"; exit 1; }
