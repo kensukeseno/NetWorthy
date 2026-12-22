@@ -6,7 +6,6 @@ node_modules
 out
 build
 coverage
-tests
 docs
 *.md
 Dockerfile
