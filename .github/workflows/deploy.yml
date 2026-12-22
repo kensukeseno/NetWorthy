@@ -1,0 +1,86 @@
+name: Deploy
+
+# Runs on every merge to main. Pull requests never deploy; they only run ci.yml.
+# GitHub proves its identity to Google with Workload Identity Federation,
+# so no key is stored anywhere. Setup is described in docs/DEPLOY.md.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # lets the job ask GitHub for a short-lived identity token
+
+# Never run two deploys at once, and let a running one finish
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: networthy-auth
+  REGION: us-west1
+  SERVICE: networthy
+  IMAGE: us-west1-docker.pkg.dev/networthy-auth/networthy/app
+  # Cloud Run's address for this service: https://SERVICE-PROJECTNUMBER.REGION.run.app
+  APP_URL: https://networthy-873669796875.us-west1.run.app
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/873669796875/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: networthy-deployer@networthy-auth.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build the image
+        run: |
+          gcloud auth configure-docker us-west1-docker.pkg.dev --quiet
+          docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+
+      - name: Push the image
+        run: |
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+
+      # The database is changed before the new version starts. If this fails,
+      # nothing is deployed and the running version is untouched.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Update the database
+        run: |
+          url="$(gcloud secrets versions access latest --secret=database-url-migrate --project "$PROJECT_ID")"
+          echo "::add-mask::$url"
+          DATABASE_URL="$url" npx prisma migrate deploy
+
+      # Cloud Run only sends traffic to the new version once it starts and
+      # answers. If it does not, the previous version keeps serving.
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --project "$PROJECT_ID" --region "$REGION" \
+            --image "$IMAGE:$GITHUB_SHA" \
+            --service-account "networthy-app@$PROJECT_ID.iam.gserviceaccount.com" \
+            --port 8080 --cpu 1 --memory 512Mi \
+            --min-instances 0 --max-instances 2 \
+            --set-env-vars "NEXTAUTH_URL=$APP_URL" \
+            --set-secrets "DATABASE_URL=database-url:latest,NEXTAUTH_SECRET=nextauth-secret:latest,GOOGLE_CLIENT_ID=google-client-id:latest,GOOGLE_CLIENT_SECRET=google-client-secret:latest" \
+            --no-allow-unauthenticated
+
+      - name: Show the address
+        run: |
+          actual="$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format='value(status.url)')"
+          echo "Service address: $actual"
+          test "$actual" = "$APP_URL" || { echo "::error::NEXTAUTH_URL ($APP_URL) does not match the real address ($actual)"; exit 1; }
