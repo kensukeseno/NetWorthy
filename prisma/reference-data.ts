@@ -15,6 +15,7 @@ export const liabilityTypeData: Prisma.LiabilityTypeCreateInput[] = [
   { name: 'student_loan' },
   { name: 'mortgage' },
   { name: 'auto_loan' },
+  { name: 'personal_loan' },
 ];
 
 export const currencyData: Prisma.CurrencyCreateInput[] = [

@@ -1,5 +1,6 @@
-// Adds the currencies and categories to an empty database, without the demo account.
-// Safe to run again: a table that already has rows is left alone.
+// Adds any missing currencies and categories to a database, without the demo account.
+// Safe to run again: anything that already exists (matched by code or name) is left
+// alone, and new entries are added at the end, so existing ids never change.
 // Run with: npx tsx prisma/seed-reference.ts
 import { PrismaClient } from '@prisma/client';
 import {
@@ -11,17 +12,26 @@ import {
 const prisma = new PrismaClient();
 
 async function main() {
-  if ((await prisma.currency.count()) === 0) {
-    await prisma.currency.createMany({ data: currencyData });
-    console.log('Added currencies');
+  const haveCurrencies = new Set((await prisma.currency.findMany()).map((c) => c.code));
+  for (const currency of currencyData) {
+    if (!haveCurrencies.has(currency.code)) {
+      await prisma.currency.create({ data: currency });
+      console.log('Added currency', currency.code);
+    }
   }
-  if ((await prisma.assetType.count()) === 0) {
-    await prisma.assetType.createMany({ data: assetTypeData });
-    console.log('Added asset types');
+  const haveAssetTypes = new Set((await prisma.assetType.findMany()).map((t) => t.name));
+  for (const type of assetTypeData) {
+    if (!haveAssetTypes.has(type.name)) {
+      await prisma.assetType.create({ data: type });
+      console.log('Added asset type', type.name);
+    }
   }
-  if ((await prisma.liabilityType.count()) === 0) {
-    await prisma.liabilityType.createMany({ data: liabilityTypeData });
-    console.log('Added liability types');
+  const haveLiabilityTypes = new Set((await prisma.liabilityType.findMany()).map((t) => t.name));
+  for (const type of liabilityTypeData) {
+    if (!haveLiabilityTypes.has(type.name)) {
+      await prisma.liabilityType.create({ data: type });
+      console.log('Added liability type', type.name);
+    }
   }
 }
 
