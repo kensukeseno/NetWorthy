@@ -4,6 +4,7 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import bcrypt from 'bcryptjs';
 import prisma from './prisma';
+import { isEmailAllowed } from './allowlist';
 
 // NextAuth settings, shared by the auth route and anything that needs the signed-in user
 export const authOptions: NextAuthOptions = {
@@ -68,6 +69,11 @@ export const authOptions: NextAuthOptions = {
   },
   secret: process.env.NEXTAUTH_SECRET,
   callbacks: {
+    // Runs for every sign-in, by password or Google, before an account is created.
+    // Someone removed from the allowlist can no longer sign in either.
+    async signIn({ user }) {
+      return isEmailAllowed(user.email);
+    },
     // Control token valid period
     async jwt({ token, user, account }) {
       const now = Math.floor(Date.now() / 1000); // current time in seconds
