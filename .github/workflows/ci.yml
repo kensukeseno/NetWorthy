@@ -61,3 +61,25 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Build the container image that will run on Cloud Run, then start it
+      # and check that it answers. Nothing is pushed anywhere.
+      - name: Build the container image
+        run: docker build -t networthy .
+
+      - name: Start the container and check it answers
+        run: |
+          docker run -d --name networthy --network host \
+            -e DATABASE_URL -e NEXTAUTH_URL=http://localhost:8080 \
+            -e NEXTAUTH_SECRET -e GOOGLE_CLIENT_ID -e GOOGLE_CLIENT_SECRET \
+            networthy
+          for i in $(seq 1 30); do
+            curl -fs -o /dev/null http://localhost:8080/login && break
+            sleep 2
+          done
+          curl -fsS -o /dev/null http://localhost:8080/login
+          # The API must refuse a request that is not signed in
+          status=$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' \
+            -d '{"query":"{ me { id } }"}' http://localhost:8080/api/graphql)
+          test "$status" = "401"
+          docker logs networthy

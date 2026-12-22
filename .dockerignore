@@ -1,0 +1,18 @@
+# Keep the build small, and keep secrets and local files out of the image
+.git
+.github
+node_modules
+.next
+out
+build
+coverage
+docs
+*.md
+Dockerfile
+.dockerignore
+.env
+.env.*
+!.env.example
+*.pem
+npm-debug.log*
+tsconfig.tsbuildinfo
