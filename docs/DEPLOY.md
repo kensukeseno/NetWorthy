@@ -125,9 +125,42 @@ must be restored by hand from their dashboard. The free plan has no automatic ba
 take a manual dump now and then, for example
 `pg_dump "<database-url-migrate>" -Fc -f backup.dump`. The paid plan adds daily backups.
 
+## 5. Secrets and the app's service account (Done, except the email password)
+
+Every secret lives in Secret Manager. None is in the repository, the image or a workflow file.
+
+| Secret | Holds | Read by |
+|---|---|---|
+| `database-url` | app database connection (pooled) | the app |
+| `database-url-migrate` | migration connection | the deploy pipeline only |
+| `nextauth-secret` | signs sign-in sessions | the app |
+| `google-client-id` | Google sign-in client ID | the app |
+| `google-client-secret` | Google sign-in client secret | the app |
+| email password | password-reset email provider | the app (added with #79) |
+
+The Cloud Run service runs as `networthy-app@networthy-auth.iam.gserviceaccount.com`. It can
+read only the secrets marked "the app" above. Give it a new one with:
+
+```
+gcloud secrets add-iam-policy-binding NAME --project networthy-auth \
+  --member="serviceAccount:networthy-app@networthy-auth.iam.gserviceaccount.com" \
+  --role=roles/secretmanager.secretAccessor --condition=None
+```
+
+**Rotating a secret.** Add a new version, redeploy (Cloud Run reads `latest` when it
+starts), then disable the old version.
+
+- `nextauth-secret`: rotating it signs everyone out. Generate a new one without showing it:
+  `node -e "process.stdout.write(require('crypto').randomBytes(48).toString('base64'))" | gcloud secrets versions add nextauth-secret --project networthy-auth --data-file=-`
+- Database passwords: reset in Supabase (Project Settings, then Database), then store the new
+  strings as described in section 4.
+- Google sign-in: Google no longer shows an existing secret. In the console (APIs & Services,
+  then Credentials, then the OAuth client) use **Add secret**, store the new value in
+  `google-client-secret`, redeploy, then delete the old secret in Google's console.
+
 ## Still to do
 
 Each item is a GitHub issue in the "M5: Move to GCP" milestone: the Supabase
-remaining secrets (#73), the Cloud Run service (#74), the deploy
+the Cloud Run service (#74), the deploy
 pipeline (#75), branch protection (#76), the scheduled rate update (#77), the
 sign-up allowlist (#78), password-reset email (#79) and opening the site (#80).
