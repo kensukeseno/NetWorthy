@@ -15,6 +15,7 @@ import {
   updateLiability,
   updateLiabilityBalance,
 } from '../../lib/items';
+import { itemHistory, type ItemHistoryResult, type ItemPoint } from '../../lib/itemHistory';
 import { isEmailAllowed, NOT_ALLOWED_MESSAGE } from '../../lib/allowlist';
 import {
   history,
@@ -259,6 +260,32 @@ HistoryResultRef.implement({
   }),
 });
 
+const ItemKindEnum = builder.enumType('ItemKind', {
+  values: ['ASSET', 'LIABILITY'] as const,
+});
+
+const ItemPointRef = builder.objectRef<ItemPoint>('ItemPoint');
+ItemPointRef.implement({
+  fields: (t) => ({
+    date: t.expose('date', { type: 'DateTime' }),
+    value: t.expose('value', { type: 'Decimal' }),
+    converted: t.expose('converted', { type: 'Decimal', nullable: true }),
+  }),
+});
+
+const ItemHistoryRef = builder.objectRef<ItemHistoryResult>('ItemHistory');
+ItemHistoryRef.implement({
+  description:
+    "Every recorded balance of one item, oldest first. 'converted' is in the display currency and null where no exchange rate exists.",
+  fields: (t) => ({
+    name: t.exposeString('name'),
+    currency: t.exposeString('currency'),
+    displayCurrency: t.exposeString('displayCurrency'),
+    points: t.field({ type: [ItemPointRef], resolve: (r) => r.points }),
+    ratesError: t.exposeString('ratesError', { nullable: true }),
+  }),
+});
+
 // Define Query types. Every query requires a signed-in user.
 builder.queryType({
   fields: (t) => ({
@@ -317,6 +344,16 @@ builder.queryType({
         requireUser(ctx);
         return prisma.currency.findMany({ ...query, orderBy: { id: 'asc' } });
       },
+    }),
+    itemHistory: t.field({
+      description: "The balances of one of the signed-in user's items over time",
+      type: ItemHistoryRef,
+      args: {
+        kind: t.arg({ type: ItemKindEnum, required: true }),
+        id: t.arg.string({ required: true }),
+      },
+      resolve: (_root, args, ctx) =>
+        itemHistory(requireUser(ctx), args.kind, args.id),
     }),
     summary: t.field({
       description: "Today's totals in the signed-in user's display currency",

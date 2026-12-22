@@ -14,7 +14,7 @@ export default function ItemsTable({
   rows: Row[];
   showKind?: boolean;
 }) {
-  const { openBalance, openEdit, openDelete } = useItemActions();
+  const { openDetail, openBalance, openEdit, openDelete } = useItemActions();
   const link = 'text-blue-600 hover:underline';
 
   const actions = (kind: Kind, item: Item) => (
@@ -45,7 +45,12 @@ export default function ItemsTable({
           >
             <div className="flex flex-row justify-between gap-2">
               <div className="min-w-0">
-                <div className="font-medium break-words">{item.name}</div>
+                <button
+                  className="font-medium break-words text-left text-blue-700 hover:underline"
+                  onClick={() => openDetail(kind, item)}
+                >
+                  {item.name}
+                </button>
                 <div className="text-gray-500">
                   {showKind && `${kind === 'asset' ? 'Asset' : 'Liability'} · `}
                   {item.category.name}
@@ -89,7 +94,12 @@ export default function ItemsTable({
           {rows.map(({ kind, item }) => (
             <tr key={`${kind}-${item.id}`} className="border-b border-gray-100">
               <td className="py-2 pr-2">
-                <div className="font-medium">{item.name}</div>
+                <button
+                className="font-medium text-left text-blue-700 hover:underline"
+                onClick={() => openDetail(kind, item)}
+              >
+                {item.name}
+              </button>
                 {item.notes && (
                   <div
                     className="text-xs text-gray-500 max-w-xs truncate"
