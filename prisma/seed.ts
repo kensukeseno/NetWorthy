@@ -1,4 +1,9 @@
 import { PrismaClient, Prisma } from '@prisma/client';
+import {
+  assetTypeData,
+  currencyData,
+  liabilityTypeData,
+} from './reference-data';
 
 const prisma = new PrismaClient();
 
@@ -9,42 +14,6 @@ const userData: Prisma.UserCreateInput = {
   password: '$2b$10$BkGl7SRrUYVxv7G51w89x.YklN1zNhfIrcQTY.DtkUHc7RERuM9Se',
   email: 'test@test.com',
 };
-
-const assetTypeData: Prisma.AssetTypeCreateInput[] = [
-  { name: 'cash' },
-  { name: 'bank_account' },
-  { name: 'stock' },
-  { name: 'real_estate' },
-];
-
-const liabilityTypeData: Prisma.LiabilityTypeCreateInput[] = [
-  { name: 'student_loan' },
-  { name: 'mortgage' },
-  { name: 'auto_loan' },
-];
-
-const currencyData: Prisma.CurrencyCreateInput[] = [
-  { code: 'USD', country: 'us' },
-  { code: 'EUR', country: 'eu' },
-  { code: 'JPY', country: 'jp' },
-  { code: 'GBP', country: 'gb' },
-  { code: 'AUD', country: 'au' },
-  { code: 'CAD', country: 'ca' },
-  { code: 'CHF', country: 'ch' },
-  { code: 'CNY', country: 'cn' },
-  { code: 'HKD', country: 'hk' },
-  { code: 'NZD', country: 'nz' },
-  { code: 'SEK', country: 'se' },
-  { code: 'KRW', country: 'kr' },
-  { code: 'SGD', country: 'sg' },
-  { code: 'NOK', country: 'no' },
-  { code: 'MXN', country: 'mx' },
-  { code: 'INR', country: 'in' },
-  { code: 'RUB', country: 'ru' },
-  { code: 'ZAR', country: 'za' },
-  { code: 'BRL', country: 'br' },
-  { code: 'TRY', country: 'tr' },
-];
 
 // Demo items. Each one has a balance on the 1st of every month for the last
 // three years, moving in a straight line from `start` to `current`.
