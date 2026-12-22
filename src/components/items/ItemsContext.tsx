@@ -6,12 +6,14 @@ import {
   DeletePanel,
   EditPanel,
 } from './ItemPanels';
+import { ItemDetailPanel } from './ItemDetailPanel';
 import type { Item, Kind } from './shared';
 
 type Target = { kind: Kind; item: Item } | null;
 
 interface ItemActions {
   openAdd: () => void;
+  openDetail: (kind: Kind, item: Item) => void;
   openBalance: (kind: Kind, item: Item) => void;
   openEdit: (kind: Kind, item: Item) => void;
   openDelete: (kind: Kind, item: Item) => void;
@@ -28,6 +30,7 @@ export function useItemActions(): ItemActions {
 // Holds the open/closed state of the four panels so any page can open them
 export function ItemsProvider({ children }: { children: React.ReactNode }) {
   const [adding, setAdding] = useState(false);
+  const [detail, setDetail] = useState<{ kind: Kind; id: string; item: Item } | null>(null);
   const [balance, setBalance] = useState<Target>(null);
   const [edit, setEdit] = useState<Target>(null);
   const [remove, setRemove] = useState<Target>(null);
@@ -44,6 +47,7 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
 
   const actions: ItemActions = {
     openAdd: () => setAdding(true),
+    openDetail: (kind, item) => setDetail({ kind, id: item.id, item }),
     openBalance: (kind, item) => setBalance({ kind, item }),
     openEdit: (kind, item) => setEdit({ kind, item }),
     openDelete: (kind, item) => setRemove({ kind, item }),
@@ -60,10 +64,19 @@ export function ItemsProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
       {children}
+      <ItemDetailPanel target={detail} onClose={() => setDetail(null)} />
       <AddItemPanel isOpen={adding} onClose={() => setAdding(false)} onDone={done} />
       <BalancePanel target={balance} onClose={() => setBalance(null)} onDone={done} />
       <EditPanel target={edit} onClose={() => setEdit(null)} onDone={done} />
-      <DeletePanel target={remove} onClose={() => setRemove(null)} onDone={done} />
+      <DeletePanel
+        target={remove}
+        onClose={() => setRemove(null)}
+        // A deleted item has no history to show, so close its panel too
+        onDone={(message) => {
+          done(message);
+          setDetail(null);
+        }}
+      />
     </ItemsContext.Provider>
   );
 }
