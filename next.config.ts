@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // A self-contained build for the Docker image (Cloud Run)
+  output: 'standalone',
 };
 
 export default nextConfig;
