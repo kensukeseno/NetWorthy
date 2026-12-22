@@ -158,9 +158,59 @@ starts), then disable the old version.
   then Credentials, then the OAuth client) use **Add secret**, store the new value in
   `google-client-secret`, redeploy, then delete the old secret in Google's console.
 
+## 6. Deploy pipeline (GitHub Actions)
+
+`.github/workflows/deploy.yml` runs on every merge to `main` (never on pull requests):
+build the image, push it to Artifact Registry, run `prisma migrate deploy` against Supabase,
+then deploy to Cloud Run. Steps run in that order, so if the image build or the migration
+fails, nothing is deployed and the running version is untouched. If the new version fails
+to start, Cloud Run keeps sending traffic to the previous one.
+
+**No key is stored anywhere.** GitHub proves its identity to Google with Workload Identity
+Federation. Only workflows from `kensukeseno/NetWorthy` on the `main` branch are accepted.
+
+Created once, with these commands (Done):
+
+```
+gcloud iam workload-identity-pools create github --location=global --project networthy-auth
+gcloud iam workload-identity-pools providers create-oidc github-actions \
+  --location=global --workload-identity-pool=github --project networthy-auth \
+  --issuer-uri=https://token.actions.githubusercontent.com \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository=='kensukeseno/NetWorthy' && assertion.ref=='refs/heads/main'"
+gcloud iam service-accounts create networthy-deployer --project networthy-auth
+
+D=networthy-deployer@networthy-auth.iam.gserviceaccount.com
+A=networthy-app@networthy-auth.iam.gserviceaccount.com
+gcloud projects add-iam-policy-binding networthy-auth --member=serviceAccount:$D --role=roles/run.admin --condition=None
+gcloud artifacts repositories add-iam-policy-binding networthy --location=us-west1 --project networthy-auth --member=serviceAccount:$D --role=roles/artifactregistry.writer
+gcloud iam service-accounts add-iam-policy-binding $A --project networthy-auth --member=serviceAccount:$D --role=roles/iam.serviceAccountUser
+gcloud secrets add-iam-policy-binding database-url-migrate --project networthy-auth --member=serviceAccount:$D --role=roles/secretmanager.secretAccessor --condition=None
+gcloud iam service-accounts add-iam-policy-binding $D --project networthy-auth --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/873669796875/locations/global/workloadIdentityPools/github/attribute.repository/kensukeseno/NetWorthy"
+```
+
+The deployer can deploy to Cloud Run, push images, act as the app's account, and read only
+`database-url-migrate`. It cannot read the app's secrets.
+
+**The service** is created by the first deploy, as `networthy` in `us-west1`, running as
+`networthy-app`. It scales to zero, runs at most 2 instances, and is **private**: only
+signed-in Google accounts with permission can reach it. To open it in a browser while it is
+private:
+
+```
+gcloud run services proxy networthy --region us-west1 --project networthy-auth
+```
+
+(then open http://localhost:8080; sign-in will not fully work through the proxy because the
+sign-in address differs, but the pages load). #80 makes it public when everything is ready.
+
+**To roll back**, send traffic to an earlier revision:
+`gcloud run services update-traffic networthy --to-revisions=REVISION=100 --region us-west1 --project networthy-auth`
+(list them with `gcloud run revisions list --service networthy --region us-west1 --project networthy-auth`).
+
 ## Still to do
 
-Each item is a GitHub issue in the "M5: Move to GCP" milestone: the Supabase
-the Cloud Run service (#74), the deploy
-pipeline (#75), branch protection (#76), the scheduled rate update (#77), the
-sign-up allowlist (#78), password-reset email (#79) and opening the site (#80).
+Each item is a GitHub issue in the "M5: Move to GCP" milestone: branch protection (#76),
+the scheduled rate update (#77), the sign-up allowlist (#78), password-reset email (#79)
+and opening the site (#80).
