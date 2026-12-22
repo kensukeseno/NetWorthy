@@ -230,8 +230,26 @@ Then redeploy so the running service picks it up (merge any change to `main`, or
 `gcloud run services update networthy --region us-west1 --project networthy-auth --update-secrets ALLOWED_EMAILS=allowed-emails:latest`).
 Removing someone stops them signing in from then on, but does not delete their data.
 
+## 8. Branch protection (Done)
+
+A GitHub ruleset named **Protect main** (Settings, then Rules, then Rulesets) applies to `main`:
+
+- Changes must come through a pull request. No approving review is required, because there is
+  one developer. Direct pushes are refused, for everyone including the owner.
+- The `build` check (lint, type-check, tests, build and the container check) must pass before merging.
+- `main` cannot be deleted or force-pushed.
+
+Because every merge to `main` deploys, this keeps a broken change from being deployed.
+There are no bypass users. To change the rules in an emergency, edit or switch off the
+ruleset in GitHub, then switch it back on.
+
+It was created with `gh api repos/kensukeseno/NetWorthy/rulesets --method POST --input ruleset.json`
+using a rule list of: deletion, non_fast_forward, pull_request (0 approvals) and
+required_status_checks (context `build`). Two older rulesets (MainBranchProtect and
+MainBranchCodeReview) are switched off and apply to no branch. They date from when the project had
+a team; the second one requires an approving review, so do not switch it on.
+
 ## Still to do
 
-Each item is a GitHub issue in the "M5: Move to GCP" milestone: branch protection (#76),
-the scheduled rate update (#77), password-reset email (#79)
+Each item is a GitHub issue in the "M5: Move to GCP" milestone: the scheduled rate update (#77), password-reset email (#79)
 and opening the site (#80).
