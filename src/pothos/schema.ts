@@ -15,6 +15,7 @@ import {
   updateLiability,
   updateLiabilityBalance,
 } from '../../lib/items';
+import { isEmailAllowed, NOT_ALLOWED_MESSAGE } from '../../lib/allowlist';
 import {
   history,
   summary,
@@ -350,15 +351,19 @@ builder.mutationType({
           required: true,
         }),
       },
-      resolve: async (query, _root, args) =>
-        prisma.user.create({
+      resolve: async (query, _root, args) => {
+        if (!isEmailAllowed(args.data.email)) {
+          throw userError(NOT_ALLOWED_MESSAGE, 'FORBIDDEN');
+        }
+        return prisma.user.create({
           ...query,
           data: {
             name: args.data.name,
             email: args.data.email,
             password: await bcrypt.hash(args.data.password, 10),
           },
-        }),
+        });
+      },
     }),
 
     addAsset: t.prismaField({

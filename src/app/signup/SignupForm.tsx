@@ -51,7 +51,11 @@ export default function SignupForm() {
     if (data) {
       redirect('/login');
     } else if (error) {
-      setErrorMsg('error');
+      // Show the server's reason (for example, not on the invitation list)
+      setErrorMsg(
+        error.graphQLErrors[0]?.message ??
+          'Could not create the account. Please try again.',
+      );
     }
   };
 

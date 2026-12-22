@@ -13,6 +13,8 @@ export default function GoogleSignIn() {
   useEffect(() => {
     if (error === 'OAuthAccountNotLinked') {
       setErrorMsg('This email is already linked to a different login method.');
+    } else if (error === 'AccessDenied') {
+      setErrorMsg('This email is not on the invitation list.');
     } else if (error) {
       setErrorMsg('Something went wrong. Please try again.');
     }

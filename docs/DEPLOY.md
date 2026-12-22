@@ -136,6 +136,7 @@ Every secret lives in Secret Manager. None is in the repository, the image or a 
 | `nextauth-secret` | signs sign-in sessions | the app |
 | `google-client-id` | Google sign-in client ID | the app |
 | `google-client-secret` | Google sign-in client secret | the app |
+| `allowed-emails` | emails allowed to sign up and sign in, separated by commas | the app |
 | email password | password-reset email provider | the app (added with #79) |
 
 The Cloud Run service runs as `networthy-app@networthy-auth.iam.gserviceaccount.com`. It can
@@ -209,8 +210,28 @@ sign-in address differs, but the pages load). #80 makes it public when everythin
 `gcloud run services update-traffic networthy --to-revisions=REVISION=100 --region us-west1 --project networthy-auth`
 (list them with `gcloud run revisions list --service networthy --region us-west1 --project networthy-auth`).
 
+## 7. Sign-up allowlist
+
+Only emails in the `allowed-emails` secret can sign up or sign in, by password or with Google.
+The list is a secret, not a setting in the repository, because the repository is public.
+It is compared without regard to capital letters. On the hosted site an **empty list allows
+nobody** (a missing list must never leave the site open); in development an empty list
+allows everyone.
+
+To add or remove people, put the full new list (comma-separated, one line, no Enter at the end)
+in a Notepad file and run:
+
+```
+gcloud secrets versions add allowed-emails --project networthy-auth --data-file=C:\path\emails.txt
+Remove-Item C:\path\emails.txt
+```
+
+Then redeploy so the running service picks it up (merge any change to `main`, or run
+`gcloud run services update networthy --region us-west1 --project networthy-auth --update-secrets ALLOWED_EMAILS=allowed-emails:latest`).
+Removing someone stops them signing in from then on, but does not delete their data.
+
 ## Still to do
 
 Each item is a GitHub issue in the "M5: Move to GCP" milestone: branch protection (#76),
-the scheduled rate update (#77), the sign-up allowlist (#78), password-reset email (#79)
+the scheduled rate update (#77), password-reset email (#79)
 and opening the site (#80).

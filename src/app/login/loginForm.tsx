@@ -30,6 +30,8 @@ export default function LoginForm() {
       let msg = 'Something went wrong, please try again.';
       if (result?.error === 'CredentialsSignin') {
         msg = 'Invalid email or password';
+      } else if (result?.error === 'AccessDenied') {
+        msg = 'This email is not on the invitation list.';
       }
       setErrorMsg(msg);
     }
