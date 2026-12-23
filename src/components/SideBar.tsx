@@ -16,7 +16,7 @@ export default function SideBar() {
 
   return (
     <div
-      className={`flex flex-col pt-5 h-screen border-r-4 border-gray-100 shadow`}
+      className={`flex flex-col pt-5 h-dvh border-r-4 border-gray-100 shadow`}
     >
       <div className="flex flex-row items-center gap-2 mb-6 w-[80%] mx-auto">
         <Image src="/images/logo.png" alt="NetWorthy logo" width={32} height={32} className="w-8 h-8" />
